@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+db.sqlite3
+secret_key.txt
+staticfiles/
+TEST_ACCOUNTS.md
+
+# private data and generated secrets: never commit
+core/seed_data/private.py
+*_ACCOUNTS.md
+*_ACCOUNTS.pdf
+*.sqlite3
+.env

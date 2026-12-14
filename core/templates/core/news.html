@@ -1,0 +1,12 @@
+{% extends "core/base.html" %}
+{% block title %}الأخبار — {% endblock %}
+{% block content %}<section><div class="wrap">
+  <div class="eyebrow">الأخبار والإعلانات</div><h1 class="page">جديد المكتب</h1>
+  {% if user.is_authenticated %}<p class="lead">الإعلانات ذات الإطار البني داخلية، يراها الأعضاء فقط.</p>{% endif %}
+  <div class="grid">{% for n in items %}
+    <article class="card news-item {% if not n.is_public %}internal{% endif %}">
+      <time>{{ n.created|date:"d/m/Y" }}</time>{% if not n.is_public %} <span class="pill brown">داخلي</span>{% endif %}
+      <h3>{{ n.title }}</h3><p>{{ n.body|linebreaksbr }}</p></article>
+  {% empty %}<p>لا توجد أخبار بعد.</p>{% endfor %}</div>
+  {% include "core/_pagination.html" %}
+</div></section>{% endblock %}

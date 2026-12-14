@@ -1,0 +1,61 @@
+{% extends "core/base.html" %}{% load core_extras %}
+{% block title %}الأعضاء — {% endblock %}
+{% block content %}<section><div class="wrap">
+  <div class="eyebrow">المدير</div><h1 class="page">تسيير الأعضاء</h1>
+  <div class="grid g4" style="margin-bottom:18px">
+    <div class="card kpi in"><small>كل الأعضاء</small><b>{{ n_all }}</b><span class="unit">{{ n_active }} نشط</span></div>
+    <div class="card kpi bal"><small>فئة 1000</small><b>{{ n_1000 }}</b><span class="unit">أوقية / شهر</span></div>
+    <div class="card kpi bal"><small>فئة 500</small><b>{{ n_500 }}</b><span class="unit">أوقية / شهر</span></div>
+    <div class="card kpi in"><small>لديهم حساب دخول</small><b>{{ n_linked }}</b><span class="unit"><a href="{% url 'accounts_admin' %}">الحسابات والأدوار ←</a></span></div>
+  </div>
+  <div class="grid split">
+    <div>
+      <form class="toolbar" method="get">
+        <input type="search" name="q" value="{{ q }}" placeholder="ابحث بالاسم أو الهاتف…">
+        <select name="status" onchange="this.form.submit()">
+          <option value="all" {% if status == 'all' %}selected{% endif %}>كل الأعضاء</option>
+          <option value="active" {% if status == 'active' %}selected{% endif %}>النشطون</option>
+          <option value="inactive" {% if status == 'inactive' %}selected{% endif %}>الموقوفون</option>
+        </select>
+        <select name="cat" onchange="this.form.submit()">
+          <option value="all" {% if cat == 'all' %}selected{% endif %}>كل الفئات</option>
+          <option value="1000" {% if cat == '1000' %}selected{% endif %}>فئة 1000</option>
+          <option value="500" {% if cat == '500' %}selected{% endif %}>فئة 500</option>
+        </select>
+        <button class="btn line sm">بحث</button>
+      </form>
+      <div class="tablebox"><table>
+        <thead><tr><th>الاسم</th><th>الهاتف</th><th class="num">الفئة</th><th>الحساب</th><th class="num">مدفوع {{ year }}</th><th>الحالة</th><th></th></tr></thead>
+        <tbody>{% for r in rows %}<tr{% if editing and editing.pk == r.m.pk %} class="row-on"{% endif %}>
+          <td>{{ r.m.name }}</td>
+          <td><bdi dir="ltr">{{ r.m.phone|default:"—" }}</bdi></td>
+          <td class="num">{{ r.m.category|money }}</td>
+          <td>{% if r.m.user %}<span class="pill ok" dir="ltr">{{ r.m.user.username }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td class="num">{{ r.paid|money }}</td>
+          <td>{% if not r.m.active %}<span class="pill brown">موقوف</span>{% elif r.arrears %}<span class="pill no">متأخر {{ r.arrears|money }}</span>{% else %}<span class="pill ok">مسدَّد</span>{% endif %}</td>
+          <td><a class="btn line sm" href="?{{ qs }}edit={{ r.m.pk }}{% if page.number > 1 %}&page={{ page.number }}{% endif %}">تعديل</a></td>
+        </tr>{% empty %}<tr><td colspan="7">لا نتائج.</td></tr>{% endfor %}</tbody>
+      </table></div>
+      {% include "core/_pagination.html" %}
+    </div>
+    <div>
+      <div class="card">
+        {% if editing %}<h3>تعديل: {{ editing.name }}</h3>{% else %}<h3>إضافة عضو</h3>{% endif %}
+        <form class="f" method="post" action="{% url 'members_admin' %}">{% csrf_token %}
+          {% if editing %}<input type="hidden" name="id" value="{{ editing.pk }}">{% endif %}
+          {{ form.as_p }}
+          <div class="form-btns">
+            <button class="btn blue">{% if editing %}حفظ التعديلات{% else %}إضافة{% endif %}</button>
+            {% if editing %}<a class="btn line" href="{% url 'members_admin' %}">إلغاء</a>{% endif %}
+          </div>
+        </form>
+      </div>
+      {% if editing %}<div class="card" style="margin-top:18px"><h3>حساب الدخول</h3>
+        {% if editing.user %}<p>مربوط بالحساب <b dir="ltr">{{ editing.user.username }}</b>.</p><p style="margin-top:10px"><a href="{% url 'accounts_admin' %}?edit={{ editing.user.pk }}">تعديل الحساب ←</a></p>
+        {% else %}<p>ليس لهذا العضو حساب دخول.</p><p style="margin-top:10px"><a href="{% url 'accounts_admin' %}">إنشاء حساب له ←</a></p>{% endif %}
+      </div>{% endif %}
+      <div class="card" style="margin-top:18px"><span class="pill mid">ملاحظة</span>
+        <p style="margin-top:8px">إيقاف العضو يحفظ سجلّه ودفعاته، ويُخرجه من حساب المتأخرات.</p></div>
+    </div>
+  </div>
+</div></section>{% endblock %}

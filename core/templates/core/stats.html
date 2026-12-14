@@ -1,0 +1,12 @@
+{% extends "core/base.html" %}{% load core_extras %}
+{% block title %}الإحصائيات — {% endblock %}
+{% block content %}<section><div class="wrap">
+  <div class="eyebrow">المدير</div><h1 class="page">الإحصائيات</h1>
+  <div class="grid g3" style="margin-bottom:18px">
+    <div class="card kpi in"><small>الأعضاء</small><b>{{ n_members }}</b></div>
+    <div class="card kpi bal"><small>أعضاء لديهم حساب دخول</small><b>{{ n_accounts }}</b></div>
+    <div class="card"><h3>حسب الفئة</h3>{% for c in by_cat %}<p>فئة {{ c.category|money }}: <b>{{ c.n }}</b> عضواً</p>{% endfor %}</div>
+  </div>
+  <div class="tablebox"><table><thead><tr><th>السنة</th><th class="num">أعضاء دفعوا</th><th class="num">مجموع الاشتراكات</th></tr></thead>
+  <tbody>{% for r in by_year %}<tr><td>{{ r.year }}</td><td class="num">{{ r.n }}</td><td class="num">{{ r.total|money }}</td></tr>{% endfor %}</tbody></table></div>
+</div></section>{% endblock %}

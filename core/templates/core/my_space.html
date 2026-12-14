@@ -1,0 +1,26 @@
+{% extends "core/base.html" %}{% load core_extras %}
+{% block title %}فضائي — {% endblock %}
+{% block content %}<section><div class="wrap">
+  <div class="eyebrow">فضاء العضو</div><h1 class="page">{{ m.name }}</h1>
+  <div class="grid g3" style="margin-bottom:18px">
+    <div class="card kpi in"><small>الفئة</small><b>{{ m.category|money }}</b><span class="unit">أوقية / شهر — الدفعة {{ m.installment_amount|money }}</span></div>
+    <div class="card kpi {% if total_arrears %}out{% else %}in{% endif %}"><small>المتأخرات</small><b>{{ total_arrears|money }}</b><span class="unit">{% if total_arrears %}يُرجى التسديد لدى مسؤول المالية{% else %}لا متأخرات — شكراً لك{% endif %}</span></div>
+    <div class="card"><h3>بياناتي</h3><form class="f" method="post">{% csrf_token %}{{ form.as_p }}<button class="btn blue sm">حفظ</button></form></div>
+  </div>
+  <div class="grid g2">
+    <div><h2>اشتراكاتي حسب السنة</h2><div class="tablebox"><table>
+      <thead><tr><th>السنة</th><th class="num">الدفعات</th><th class="num">المدفوع</th><th class="num">المستحق</th><th>الحالة</th></tr></thead>
+      <tbody>{% for s in summary %}<tr><td>{{ s.year }}</td><td class="num">{{ s.inst|num }}/3</td><td class="num">{{ s.paid|money }}</td><td class="num">{{ s.due|money }}</td>
+        <td>{% if s.arrears %}<span class="pill no">متأخر {{ s.arrears|money }}</span>{% else %}<span class="pill ok">مسدَّد</span>{% endif %}</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <h2 style="margin-top:24px">سجل دفعاتي</h2><div class="tablebox"><table>
+      <thead><tr><th>التاريخ</th><th>السنة</th><th class="num">الدفعات</th><th class="num">المبلغ</th></tr></thead>
+      <tbody>{% for p in payments %}<tr><td>{{ p.date|date:"d/m/Y" }}</td><td>{{ p.year }}</td><td class="num">{{ p.installments|num }}</td><td class="num">{{ p.amount|money }}</td></tr>
+      {% empty %}<tr><td colspan="4">لا توجد دفعات مسجّلة.</td></tr>{% endfor %}</tbody></table></div>
+    {% if donations %}<h2 style="margin-top:24px">تبرعاتي</h2><div class="tablebox"><table><tbody>{% for d in donations %}<tr><td>{{ d.campaign }}</td><td>{{ d.date|date:"Y" }}</td><td class="num">{{ d.amount|money }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+    </div>
+    <div><h2>إعلانات داخلية</h2><div class="grid">{% for n in internal_news %}
+      <div class="card news-item internal"><time>{{ n.created|date:"d/m/Y" }}</time><h3>{{ n.title }}</h3><p>{{ n.body|linebreaksbr }}</p></div>
+      {% empty %}<p>لا إعلانات حالياً.</p>{% endfor %}</div></div>
+  </div>
+</div></section>{% endblock %}

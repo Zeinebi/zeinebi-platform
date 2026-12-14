@@ -1,0 +1,6 @@
+{% load core_extras %}
+<div class="grid g3" style="margin-bottom:18px">
+  <div class="card kpi in"><small>مجموع المداخيل</small><b>{{ tin|money }}</b><span class="unit">أوقية قديمة</span></div>
+  <div class="card kpi out"><small>مجموع المصاريف</small><b>{{ tout|money }}</b><span class="unit">أوقية قديمة</span></div>
+  <div class="card kpi bal"><small>الرصيد الحالي</small><b>{{ balance|money }}</b><span class="unit">أوقية قديمة</span></div>
+</div>

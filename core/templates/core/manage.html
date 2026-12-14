@@ -1,0 +1,49 @@
+{% extends "core/base.html" %}
+{% block title %}{{ cfg.title }} — {% endblock %}
+{% block content %}<section><div class="wrap">
+  <div class="eyebrow">{{ cfg.eyebrow }}</div><h1 class="page">{{ cfg.title }}</h1>
+  <div class="grid g4" style="margin-bottom:18px">
+    {% for label, value, cls, unit in kpis %}<div class="card kpi {{ cls }}"><small>{{ label }}</small><b>{{ value }}</b>{% if unit %}<span class="unit">{{ unit }}</span>{% endif %}</div>{% endfor %}
+  </div>
+  <div class="grid {% if can_edit %}split{% endif %}">
+    <div>
+      <form class="toolbar" method="get">
+        <input type="search" name="q" value="{{ q }}" placeholder="ابحث…">
+        {% for f in filters %}<select name="{{ f.name }}" onchange="this.form.submit()">
+          <option value="">{{ f.all }}</option>
+          {% for v, lbl in f.options %}<option value="{{ v }}" {% if f.value == v %}selected{% endif %}>{{ lbl }}</option>{% endfor %}
+        </select>{% endfor %}
+        <button class="btn line sm">بحث</button>
+        {% if back %}<a class="btn line sm no-print" style="margin-inline-start:auto" href="{{ back.1 }}">→ {{ back.0 }}</a>{% endif %}
+      </form>
+      <div class="tablebox"><table>
+        <thead><tr>{% for h, cls in headers %}<th{% if cls %} class="{{ cls }}"{% endif %}>{{ h }}</th>{% endfor %}{% if can_edit %}<th></th>{% endif %}</tr></thead>
+        <tbody>{% for r in rows %}<tr{% if editing and editing.pk == r.id %} class="row-on"{% endif %}>
+          {% for value, cls in r.cells %}<td{% if cls %} class="{{ cls }}"{% endif %}>{{ value }}</td>{% endfor %}
+          {% if can_edit %}<td><a class="btn line sm" href="?{{ qs }}edit={{ r.id }}{% if page.number > 1 %}&page={{ page.number }}{% endif %}">تعديل</a></td>{% endif %}
+        </tr>{% empty %}<tr><td colspan="{{ headers|length|add:1 }}">لا نتائج.</td></tr>{% endfor %}</tbody>
+      </table></div>
+      {% include "core/_pagination.html" %}
+    </div>
+      {% if can_edit %}
+    <div>
+      <div class="card">
+        <h3>{% if editing %}تعديل{% else %}إضافة{% endif %}</h3>
+        <form class="f" method="post" action="{% url 'manage' res %}">{% csrf_token %}
+          {% if editing %}<input type="hidden" name="id" value="{{ editing.pk }}">{% endif %}
+          {{ form.as_p }}
+          <div class="form-btns">
+            <button class="btn blue">{% if editing %}حفظ التعديلات{% else %}إضافة{% endif %}</button>
+            {% if editing %}<a class="btn line" href="{% url 'manage' res %}">إلغاء</a>{% endif %}
+          </div>
+        </form>
+        {% if editing %}<form method="post" action="{% url 'manage' res %}" class="reset-form" onsubmit="return confirm('حذف هذا العنصر نهائياً؟')">{% csrf_token %}
+          <input type="hidden" name="id" value="{{ editing.pk }}"><input type="hidden" name="action" value="delete">
+          <button class="btn line sm danger">🗑 حذف</button>
+        </form>{% endif %}
+      </div>
+      {% if cfg.help %}<div class="card" style="margin-top:18px"><span class="pill mid">ملاحظة</span><p style="margin-top:8px">{{ cfg.help }}</p></div>{% endif %}
+    </div>
+      {% endif %}
+  </div>
+</div></section>{% endblock %}

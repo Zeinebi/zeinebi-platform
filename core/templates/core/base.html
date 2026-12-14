@@ -1,0 +1,48 @@
+{% load static %}<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{% endblock %}شباب أهل بلات الزينبيون</title>
+<link rel="icon" href="{% static 'core/logo.webp' %}" type="image/webp">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{% static 'core/style.css' %}?v=27">
+</head>
+<body>
+{% with u=request.resolver_match.url_name %}
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="{% url 'home' %}"><img class="logo" src="{% static 'core/logo.webp' %}" alt=""><span>شباب أهل بلات الزينبيون</span></a>
+    <button class="menu-btn" id="menuBtn" aria-label="القائمة" aria-expanded="false">☰</button>
+    <nav class="links" id="nav">
+      <a href="{% url 'home' %}" {% if u == 'home' %}class="active"{% endif %}>الرئيسية</a>
+      <a href="{% url 'about' %}" {% if u == 'about' %}class="active"{% endif %}>من نحن</a>
+      <a href="{% url 'achievements' %}" {% if u == 'achievements' %}class="active"{% endif %}>المنجزات</a>
+      {% if user.is_authenticated %}<a href="{% url 'finance' %}" {% if u == 'finance' %}class="active"{% endif %}>المالية</a>{% endif %}
+      <a href="{% url 'news' %}" {% if u == 'news' %}class="active"{% endif %}>الأخبار</a>
+      <a href="{% url 'contact' %}" {% if u == 'contact' %}class="active"{% endif %}>تواصل معنا</a>
+      <span class="sep"></span>
+      {% if user.is_authenticated %}
+        <a href="{% url 'dashboard' %}" class="staff {% if u == 'dashboard' %}active{% endif %}">لوحتي</a>
+        <form class="logout" method="post" action="{% url 'logout' %}">{% csrf_token %}<button>خروج</button></form>
+      {% else %}
+        <a href="{% url 'login' %}" class="staff {% if u == 'login' %}active{% endif %}">دخول الأعضاء</a>
+      {% endif %}
+    </nav>
+  </div>
+</header>
+{% endwith %}
+
+{% if messages %}<ul class="msgs">{% for m in messages %}<li class="{{ m.tags }}">{{ m }}</li>{% endfor %}</ul>{% endif %}
+
+<main>{% block content %}{% endblock %}</main>
+
+<footer><div class="wrap"><img src="{% static 'core/logo.webp' %}" alt=""><b>شباب أهل بلات الزينبيون</b> — مكتب الشباب</div></footer>
+
+<script>
+const nav=document.getElementById("nav"), btn=document.getElementById("menuBtn");
+btn.onclick=()=>{const o=nav.classList.toggle("open");btn.textContent=o?"✕":"☰";btn.setAttribute("aria-expanded",o);};
+</script>
+</body>
+</html>

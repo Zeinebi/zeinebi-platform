@@ -1,0 +1,40 @@
+{% extends "core/base.html" %}{% load static core_extras %}
+{% block title %}دخول — {% endblock %}
+{% block content %}
+<section class="pw lg">
+  <form class="pw-card lg-card" method="post" novalidate>{% csrf_token %}
+    <div class="lg-head">
+      <span class="lg-ico">{% icon "user" %}</span>
+      <h1>دخول الأعضاء</h1>
+      <p>مرحباً بك في فضاء شباب أهل بلات</p>
+    </div>
+
+    {% if form.errors %}<div class="auth-error">اسم المستخدم أو كلمة المرور غير صحيحة. حاول مرة أخرى.</div>{% endif %}
+
+    <label for="id_username">اسم المستخدم</label>
+    <div class="field">
+      <span class="ico-in" aria-hidden="true">{% icon "user" %}</span>
+      <input type="text" name="username" id="id_username" autocomplete="username" required autofocus
+             value="{{ form.username.value|default:'' }}" placeholder="مثال: mohamed.salem">
+    </div>
+
+    <label for="id_password">كلمة المرور</label>
+    <div class="field">
+      <span class="ico-in" aria-hidden="true">{% icon "lock" %}</span>
+      <input type="password" name="password" id="id_password" autocomplete="current-password" required placeholder="••••••••">
+      <button type="button" class="eye" id="eye" aria-label="إظهار كلمة المرور">إظهار</button>
+    </div>
+
+    <input type="hidden" name="next" value="{{ next }}">
+    <button class="btn blue auth-btn">دخول</button>
+
+    <div class="lg-help">
+      <p>نسيت كلمة المرور؟ تواصل مع مدير المنصة لإعادة تعيينها.</p>
+    </div>
+  </form>
+</section>
+<script>
+const pw=document.getElementById("id_password"), eye=document.getElementById("eye");
+eye.onclick=()=>{const show=pw.type==="password";pw.type=show?"text":"password";eye.textContent=show?"إخفاء":"إظهار";eye.setAttribute("aria-label",show?"إخفاء كلمة المرور":"إظهار كلمة المرور");pw.focus();};
+</script>
+{% endblock %}

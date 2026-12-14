@@ -1,0 +1,43 @@
+{% extends "core/base.html" %}{% load core_extras %}
+{% block title %}تسيير الاشتراكات — {% endblock %}
+{% block content %}<section><div class="wrap">
+  <div class="eyebrow">مسؤول المالية</div><h1 class="page">تسيير الاشتراكات — {{ year }}</h1>
+  <div class="grid g4" style="margin-bottom:18px">
+    <div class="card kpi in"><small>محصّل {{ year }}</small><b>{{ tot_paid|money }}</b></div>
+    <div class="card kpi out"><small>متأخرات {{ year }}</small><b>{{ tot_arrears|money }}</b><span class="unit">{{ n_late }} من {{ n_all }} عضواً</span></div>
+    <div class="card kpi in"><small>تبرعات {{ year }}</small><b>{{ donations_total|money }}</b></div>
+    <div class="card kpi bal"><small>الرصيد العام</small><b>{{ balance|money }}</b></div>
+  </div>
+  <div class="grid split">
+    <div>
+      <form class="toolbar" method="get">
+        <select name="year" onchange="this.form.submit()">{% for y in years %}<option {% if y == year %}selected{% endif %}>{{ y }}</option>{% endfor %}</select>
+        <input type="search" name="q" value="{{ q }}" placeholder="ابحث بالاسم…">
+        <select name="status" onchange="this.form.submit()">
+          <option value="all" {% if status == 'all' %}selected{% endif %}>كل الأعضاء</option>
+          <option value="late" {% if status == 'late' %}selected{% endif %}>المتأخرون</option>
+          <option value="ok" {% if status == 'ok' %}selected{% endif %}>المسدِّدون</option>
+        </select>
+        <button class="btn line sm">بحث</button>
+        <span class="no-print" style="margin-inline-start:auto;display:flex;gap:6px;flex-wrap:wrap">
+          <a class="btn line sm" href="{% url 'export_csv' 'subscriptions' %}?year={{ year }}">⬇ Excel الاشتراكات</a>
+          <a class="btn line sm" href="{% url 'export_csv' 'ledger' %}">⬇ Excel الحسابات</a>
+          <a class="btn line sm" href="{% url 'export_csv' 'donations' %}">⬇ Excel التبرعات</a>
+          <button type="button" class="btn line sm" onclick="print()">🖨 PDF</button>
+        </span>
+      </form>
+      <div class="tablebox"><table>
+        <thead><tr><th>الاسم</th><th class="num">الفئة</th><th class="num">الدفعات</th><th class="num">المدفوع</th><th class="num">المستحق</th><th>الحالة</th></tr></thead>
+        <tbody>{% for r in rows %}<tr><td>{{ r.m.name }}</td><td class="num">{{ r.m.category|money }}</td><td class="num">{{ r.inst|num }}/3</td><td class="num">{{ r.paid|money }}</td><td class="num">{{ r.due|money }}</td>
+          <td>{% if r.arrears %}<span class="pill no">متأخر {{ r.arrears|money }}</span>{% else %}<span class="pill ok">مسدَّد</span>{% endif %}</td></tr>
+        {% empty %}<tr><td colspan="6">لا نتائج.</td></tr>{% endfor %}</tbody>
+      </table></div>
+      {% include "core/_pagination.html" %}
+    </div>
+    <div>
+      {% if can_edit %}<div class="card"><h3>تسجيل دفعة</h3><form class="f" method="post">{% csrf_token %}{{ form.as_p }}<button class="btn blue">تسجيل</button></form></div>{% endif %}
+      <div class="card" {% if can_edit %}style="margin-top:18px"{% endif %}><h3>آخر الدفعات</h3><table><tbody>{% for p in recent %}<tr><td>{{ p.member.name }}</td><td class="num">{{ p.amount|money }}</td></tr>{% endfor %}</tbody></table>
+        <p style="margin-top:10px"><a href="{% url 'manage' 'payments' %}">{% if can_edit %}كل الدفعات وتعديلها{% else %}كل الدفعات{% endif %} ←</a></p></div>
+    </div>
+  </div>
+</div></section>{% endblock %}

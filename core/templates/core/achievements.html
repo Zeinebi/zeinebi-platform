@@ -1,0 +1,15 @@
+{% extends "core/base.html" %}
+{% block title %}المنجزات — {% endblock %}
+{% block content %}<section><div class="wrap">
+  <div class="eyebrow">المنجزات</div><h1 class="page">ما أنجزناه</h1>
+  <p class="lead">حفلات تكريم، سقاية للمسابقات الوطنية، قوافل صحية، أعمال خيرية ومشاركات في الملتقيات.</p>
+  <div class="filters">
+    <a class="chip {% if y == 'all' %}on{% endif %}" href="?y=all">الكل</a>
+    <a class="chip {% if y == '2025' %}on{% endif %}" href="?y=2025">2025</a>
+    <a class="chip {% if y == '2026' %}on{% endif %}" href="?y=2026">2026</a>
+  </div>
+  <div class="tl">{% for a in items %}
+    <div class="card ach"><span class="yr {% if a.year == '2026' %}y2026{% elif a.year == 'both' %}both{% endif %}">{% if a.year == 'both' %}2025 · 2026{% else %}{{ a.year }}{% endif %}</span><div>{{ a.text }}</div></div>
+  {% empty %}<p>لا توجد منجزات بعد.</p>{% endfor %}</div>
+  {% include "core/_pagination.html" %}
+</div></section>{% endblock %}

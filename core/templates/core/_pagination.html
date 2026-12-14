@@ -1,0 +1,12 @@
+{% if page.has_other_pages %}
+<nav class="pager" aria-label="الصفحات">
+  {% if page.has_previous %}<a href="?{{ qs }}page={{ page.previous_page_number }}" rel="prev">→ السابق</a>{% else %}<span class="off">→ السابق</span>{% endif %}
+  {% for n in page_range %}
+    {% if n == page.paginator.ELLIPSIS %}<span class="dots">…</span>
+    {% elif n == page.number %}<span class="cur" aria-current="page">{{ n }}</span>
+    {% else %}<a href="?{{ qs }}page={{ n }}">{{ n }}</a>{% endif %}
+  {% endfor %}
+  {% if page.has_next %}<a href="?{{ qs }}page={{ page.next_page_number }}" rel="next">التالي ←</a>{% else %}<span class="off">التالي ←</span>{% endif %}
+  <small>من <bdi dir="ltr">{{ page.start_index }}</bdi> إلى <bdi dir="ltr">{{ page.end_index }}</bdi> — المجموع {{ page.paginator.count }}</small>
+</nav>
+{% endif %}
