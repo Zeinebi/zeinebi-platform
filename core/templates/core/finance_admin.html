@@ -28,7 +28,7 @@
       </form>
       <div class="tablebox"><table>
         <thead><tr><th>الاسم</th><th class="num">الفئة</th><th class="num">الدفعات</th><th class="num">المدفوع</th><th class="num">المستحق</th><th>الحالة</th></tr></thead>
-        <tbody>{% for r in rows %}<tr><td>{{ r.m.name }}</td><td class="num">{{ r.m.category|money }}</td><td class="num">{{ r.inst|num }}/3</td><td class="num">{{ r.paid|money }}</td><td class="num">{{ r.due|money }}</td>
+        <tbody>{% for r in rows %}<tr><td>{{ r.m.name }}</td><td class="num">{{ r.m.category|money }}</td><td class="num">{{ r.inst|num }}/{{ r.n_inst }}</td><td class="num">{{ r.paid|money }}</td><td class="num">{{ r.due|money }}</td>
           <td>{% if r.arrears %}<span class="pill no">متأخر {{ r.arrears|money }}</span>{% else %}<span class="pill ok">مسدَّد</span>{% endif %}</td></tr>
         {% empty %}<tr><td colspan="6">لا نتائج.</td></tr>{% endfor %}</tbody>
       </table></div>

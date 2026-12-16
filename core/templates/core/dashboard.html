@@ -20,6 +20,9 @@
     <a class="tile t-gold" href="{% url 'finance_admin' %}">
       <span class="tile-ico">{% icon "wallet" %}</span><h3 class="tile-title">تسيير الاشتراكات</h3>
       <span class="tile-sub">{% if can_edit_finance %}حالة كل عضو، تسجيل الدفعات، والتصدير إلى Excel.{% else %}حالة كل عضو والتصدير إلى Excel.{% endif %}</span>{% icon "wallet" "tile-wm" %}</a>
+    <a class="tile t-gold" href="{% url 'schedule_admin' %}">
+      <span class="tile-ico">{% icon "calendar" %}</span><h3 class="tile-title">جدول الاشتراكات والتذكيرات</h3>
+      <span class="tile-sub">مواعيد الدفعات ومبالغها، التذكيرات التلقائية، ومن سدّد ومن لم يسدد.</span>{% icon "calendar" "tile-wm" %}</a>
     <a class="tile t-gold" href="{% url 'manage' 'ledger' %}">
       <span class="tile-ico">{% icon "book" %}</span><h3 class="tile-title">المداخيل والمصاريف</h3>
       <span class="tile-sub">بنود التقرير المالي العام.</span>{% icon "book" "tile-wm" %}</a>

@@ -13,8 +13,10 @@ from django.utils import timezone
 
 from . import roles
 from .forms import AccountForm, MemberForm, ContactForm, PaymentForm, ProfileForm
-from .models import Achievement, Donation, LedgerEntry, Member, Message, News, Payment
+from .models import (INSTALLMENTS_PER_YEAR, Achievement, Donation, Installment, LedgerEntry, Member, Message,
+                     News, Payment, Reminder, SubscriptionYear)
 from .roles import role_required
+from . import subscriptions as subs
 
 GOALS = [
     ("🌱", "جيل واعٍ ومسؤول", "الرفع من شأن المجتمع البلاتي وتكوين جيل شبابي مسؤول وقادر على خدمة مجتمعه ووطنه."),
@@ -48,8 +50,9 @@ def paginate(request, items, per_page):
 def _visible_news(user):
     qs = News.objects.filter(published=True)
     if not (user.is_authenticated and (hasattr(user, "member") or user.is_staff)):
-        qs = qs.filter(is_public=True)
-    return qs
+        return qs.filter(is_public=True)
+    # subscription reminders: only for members who have not paid that installment yet
+    return qs.exclude(pk__in=subs.hidden_reminder_news_ids(user))
 
 
 # ---------------- public ----------------
@@ -93,7 +96,10 @@ def finance(request):
 
 
 def news(request):
-    pg = paginate(request, _visible_news(request.user), 6)
+    if request.user.is_authenticated:
+        subs.maybe_run_reminders()
+    pg = paginate(request, _visible_news(request.user).select_related("reminder__installment__plan"), 6)
+    subs.attach_my_due(pg["page"], getattr(request.user, "member", None) if request.user.is_authenticated else None)
     return render(request, "core/news.html", {"items": pg["page"], **pg})
 
 
@@ -111,6 +117,7 @@ def contact(request):
 def dashboard(request):
     """Hub: what this user can do, by role."""
     u = request.user
+    subs.maybe_run_reminders()
     ctx = {}
     if roles.has_role(u, roles.ADMIN) or roles.has_role(u, roles.MEDIA):
         ctx["unhandled"] = Message.objects.filter(handled=False).count()
@@ -131,23 +138,46 @@ def my_space(request):
         form.save()
         messages.success(request, "تم حفظ بياناتك.")
         return redirect("my_space")
-    years = sorted({p.year for p in m.payments.all()} | {timezone.localdate().year}, reverse=True)
+    subs.maybe_run_reminders()
+    today = timezone.localdate()
+    years = sorted({p.year for p in m.payments.all()} | {today.year}, reverse=True)
     summary = [{"year": y, "due": m.year_due(y), "paid": m.year_paid(y), "arrears": m.year_arrears(y),
-                "inst": m.year_installments(y)} for y in years]
+                "inst": m.year_installments(y), "n_inst": n_installments(y)} for y in years]
+    # installments of the current year (and next year's once its schedule exists)
+    schedule = []
+    for plan in SubscriptionYear.objects.filter(year__in=[today.year, today.year + 1]).order_by("year"):
+        rows = subs.member_installments(m, plan, today)
+        if plan.year > today.year and all(r["state"] == "upcoming" for r in rows) and today.month < 12:
+            continue
+        for r in rows:
+            r["label"], r["cls"] = subs.STATE_LABELS[r["state"]]
+        schedule.append({"plan": plan, "rows": rows,
+                         "n_paid": sum(1 for r in rows if r["state"] == "paid"),
+                         "n_left": sum(1 for r in rows if r["state"] != "paid"),
+                         "to_pay": [r for r in rows if r["state"] in ("open", "late")]})
+    internal = list(_visible_news(request.user).filter(is_public=False)
+                    .select_related("reminder__installment__plan")[:5])
+    subs.attach_my_due(internal, m)
     return render(request, "core/my_space.html", {
         "m": m, "form": form, "summary": summary, "payments": m.payments.all(),
-        "donations": m.donations.all(),
-        "internal_news": News.objects.filter(published=True, is_public=False)[:5],
+        "donations": m.donations.all(), "schedule": schedule,
+        "internal_news": internal,
         "total_arrears": sum(s["arrears"] for s in summary),
     })
 
 
+def n_installments(year):
+    plan = SubscriptionYear.objects.filter(year=year).first()
+    return plan.installments.count() if plan else INSTALLMENTS_PER_YEAR
+
+
 def _subs_rows(year):
     rows = []
+    n_inst = n_installments(year)
     for m in Member.objects.filter(active=True):
         paid, due = m.year_paid(year), m.year_due(year)
         rows.append({"m": m, "inst": m.year_installments(year), "paid": paid, "due": due,
-                     "arrears": max(due - paid, 0)})
+                     "arrears": max(due - paid, 0), "n_inst": n_inst})
     rows.sort(key=lambda r: (-r["arrears"], r["m"].name))
     return rows
 
@@ -509,6 +539,94 @@ def manage(request, res):
         "form": form, "editing": editing, "can_edit": can_edit, "q": q, "filters": filters,
         "kpis": cfg["kpis"](qs), "n_shown": qs.count(),
         "back": cfg.get("back") and (cfg["back"][0], reverse(cfg["back"][1])),
+    })
+
+
+# ---------------------------------------------------------------------------
+# Subscription schedule and automatic reminders (finance officer and director)
+# ---------------------------------------------------------------------------
+INSTALLMENT_FIELDS = ["amount_500", "amount_1000", "start_date", "end_date",
+                      "reminder_first", "reminder_second", "reminder_final"]
+
+
+@role_required(roles.FINANCE)
+def schedule_admin(request):
+    from django.forms import modelformset_factory
+    today = timezone.localdate()
+    subs.ensure_plans(today)
+    year = int(request.POST.get("year") or request.GET.get("year") or today.year)
+    plan = SubscriptionYear.objects.filter(year=year).first()
+    InstFormSet = modelformset_factory(Installment, fields=INSTALLMENT_FIELDS, extra=0,
+                                       widgets=_date_widgets(*INSTALLMENT_FIELDS[2:]))
+    here = f"{request.path}?year={year}"
+
+    if request.method == "POST":
+        action = request.POST.get("action")
+        if action == "create_year":
+            try:
+                new_year = int(request.POST.get("new_year", ""))
+                count = int(request.POST.get("count") or INSTALLMENTS_PER_YEAR)
+            except ValueError:
+                messages.error(request, "أدخل سنة وعدد دفعات صحيحين.")
+                return redirect(here)
+            if not 2000 <= new_year <= 2100:
+                messages.error(request, "سنة غير صحيحة.")
+                return redirect(here)
+            if SubscriptionYear.objects.filter(year=new_year).exists():
+                messages.info(request, f"جدول سنة {new_year} موجود مسبقاً.")
+            else:
+                subs.create_plan(new_year, count)
+                messages.success(request, f"أُنشئ جدول اشتراكات {new_year}. راجع التواريخ والمبالغ ثم احفظ.")
+            return redirect(f"{request.path}?year={new_year}")
+        if plan is None:
+            raise Http404
+        if action == "settings":
+            plan.auto_reminders = bool(request.POST.get("auto_reminders"))
+            plan.save(update_fields=["auto_reminders"])
+            try:
+                subs.set_installment_count(plan, int(request.POST.get("count") or plan.installments.count()))
+                messages.success(request, "حُفظت إعدادات السنة.")
+            except ValueError as e:
+                messages.error(request, str(e))
+            return redirect(here)
+        if action == "installments":
+            formset = InstFormSet(request.POST, queryset=plan.installments.all())
+            if formset.is_valid():
+                formset.save()
+                messages.success(request, "حُفظت تواريخ الدفعات ومبالغها.")
+                return redirect(here)
+            messages.error(request, "يوجد خطأ في بعض التواريخ، راجع الحقول المؤشّرة.")
+        elif action == "run":
+            created = subs.run_reminders(today)
+            messages.success(request, f"تم الفحص: أُنشئ {len(created)} تذكير." if created
+                             else "تم الفحص: لا يوجد تذكير مستحق اليوم.")
+            return redirect(here)
+        else:
+            formset = None
+    else:
+        formset = None
+
+    insts = []
+    if plan is not None:
+        if formset is None:
+            formset = InstFormSet(queryset=plan.installments.all())
+        for form in formset.forms:
+            inst = form.instance
+            paid, unpaid = subs.members_by_status(inst)
+            state = "upcoming" if today < inst.start_date else ("open" if today <= inst.end_date else "closed")
+            insts.append({"form": form, "inst": inst, "paid": paid, "unpaid": unpaid, "state": state,
+                          "reminders": list(inst.reminders.all()),
+                          "next": subs.due_reminder_kind(inst, today)})
+    log = list(Reminder.objects.filter(installment__plan=plan).select_related("installment", "news")) if plan else []
+    unpaid_now = {i["inst"].pk: len(i["unpaid"]) for i in insts}
+    for r in log:
+        r.still_unpaid = unpaid_now.get(r.installment_id, 0)
+    return render(request, "core/schedule_admin.html", {
+        "year": year, "plan": plan, "formset": formset, "insts": insts, "log": log, "today": today,
+        "years": list(SubscriptionYear.objects.order_by("year").values_list("year", flat=True)),
+        "n_reminders": len(log), "n_recipients": sum(r.recipients for r in log),
+        "n_members": Member.objects.filter(active=True).count(),
+        "kind_labels": dict(Reminder.KIND_CHOICES), "next_year": max([today.year, *SubscriptionYear.objects.values_list("year", flat=True)]) + 1,
     })
 
 

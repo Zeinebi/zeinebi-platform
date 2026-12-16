@@ -1,4 +1,4 @@
-{% extends "core/base.html" %}
+{% extends "core/base.html" %}{% load core_extras %}
 {% block title %}الأخبار — {% endblock %}
 {% block content %}<section><div class="wrap">
   <div class="eyebrow">الأخبار والإعلانات</div><h1 class="page">جديد المكتب</h1>
@@ -6,7 +6,7 @@
   <div class="grid">{% for n in items %}
     <article class="card news-item {% if not n.is_public %}internal{% endif %}">
       <time>{{ n.created|date:"d/m/Y" }}</time>{% if not n.is_public %} <span class="pill brown">داخلي</span>{% endif %}
-      <h3>{{ n.title }}</h3><p>{{ n.body|linebreaksbr }}</p></article>
+      <h3>{{ n.title }}</h3><p>{{ n.body|linebreaksbr }}</p>{% if n.my_due %}<p><span class="pill no">المستحق عليك: {{ n.my_due|money }} أوقية</span></p>{% endif %}</article>
   {% empty %}<p>لا توجد أخبار بعد.</p>{% endfor %}</div>
   {% include "core/_pagination.html" %}
 </div></section>{% endblock %}

@@ -1,0 +1,9 @@
+<div class="card" style="margin-top:18px"><h3>إنشاء جدول سنة جديدة</h3>
+  <form class="f" method="post">{% csrf_token %}<input type="hidden" name="action" value="create_year">
+    <div class="grid g2">
+      <p><label for="id_new_year">السنة</label><input id="id_new_year" type="number" name="new_year" min="2000" max="2100" value="{{ next_year }}"></p>
+      <p><label for="id_new_count">عدد الدفعات</label><input id="id_new_count" type="number" name="count" min="1" max="12" value="3"></p>
+    </div>
+    <button class="btn line sm">إنشاء</button>
+  </form>
+</div>

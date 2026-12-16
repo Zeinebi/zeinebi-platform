@@ -304,3 +304,198 @@ class MemberAccountsCommandTests(TestCase):
             self.assertIn("Nothing created", out.getvalue())
             call_command("accounts_pdf", stdout=io.StringIO())
             self.assertTrue((Path(tmp) / "MEMBER_ACCOUNTS.pdf").read_bytes().startswith(b"%PDF"))
+
+
+# ---------------------------------------------------------------------------
+# Subscription schedule and automatic reminders
+# ---------------------------------------------------------------------------
+import datetime as _dt
+from decimal import Decimal as _D
+
+from django.contrib.auth.models import Group
+
+from . import roles as _roles
+from . import subscriptions as subs
+from .models import Installment, News, Reminder, SubscriptionYear
+
+
+class SubscriptionScheduleTests(TestCase):
+    Y = 2031  # a year with no other data, so dates are always passed explicitly
+
+    @classmethod
+    def setUpTestData(cls):
+        for name in (_roles.MEMBER, _roles.FINANCE, _roles.ADMIN):
+            Group.objects.get_or_create(name=name)
+        cls.plan = subs.create_plan(cls.Y)
+        cls.i1, cls.i2, cls.i3 = cls.plan.installments.all()
+        cls.users, cls.members = {}, {}
+        for key, cat in (("paid", 1000), ("late", 1000), ("half", 500)):
+            u = User.objects.create_user(key, password="x")
+            u.groups.add(Group.objects.get(name=_roles.MEMBER))
+            cls.members[key] = Member.objects.create(name=f"عضو {key}", category=cat, user=u)
+            cls.users[key] = u
+        cls.inactive = Member.objects.create(name="عضو موقوف", active=False)
+        fin = User.objects.create_user("fin", password="x", is_staff=True)
+        fin.groups.add(Group.objects.get(name=_roles.FINANCE))
+        cls.users["fin"] = fin
+        Payment.objects.create(member=cls.members["paid"], year=cls.Y, installments=1)
+        Payment.objects.create(member=cls.members["half"], year=cls.Y, installments=_D("0.5"))
+
+    def d(self, m, day):
+        return _dt.date(self.Y, m, day)
+
+    def visible_titles(self, key):
+        self.client.force_login(self.users[key])
+        from .views import _visible_news
+        return list(_visible_news(self.users[key]).filter(reminder__isnull=False)
+                    .values_list("reminder__kind", "reminder__installment__number"))
+
+    # ----- schedule -----
+    def test_default_plan(self):
+        self.assertEqual([i.start_date for i in (self.i1, self.i2, self.i3)],
+                         [self.d(1, 1), self.d(5, 1), self.d(9, 1)])
+        self.assertEqual(self.i1.end_date, self.d(1, 31))
+        self.assertEqual((self.i1.reminder_first, self.i1.reminder_second, self.i1.reminder_final),
+                         (self.d(1, 1), self.d(1, 21), self.d(1, 28)))
+        self.assertEqual((self.i1.amount_1000, self.i1.amount_500), (4000, 2000))
+        # same amounts as the historical rule: category x 4 months
+        self.assertEqual(Payment.objects.get(member=self.members["paid"]).amount, 4000)
+        self.assertEqual(Payment.objects.get(member=self.members["half"]).amount, 1000)
+
+    def test_due_matches_old_rule_for_a_past_year(self):
+        m = self.members["paid"]
+        before = m.year_due(2020)
+        subs.create_plan(2020)
+        self.assertEqual(m.year_due(2020), before)
+
+    def test_payment_amount_follows_custom_schedule(self):
+        Installment.objects.filter(pk=self.i2.pk).update(amount_1000=6000)
+        p = Payment.objects.create(member=self.members["late"], year=self.Y, installments=2)
+        self.assertEqual(p.amount, 4000 + 6000)
+
+    def test_member_installment_states(self):
+        rows = subs.member_installments(self.members["paid"], self.plan, self.d(5, 15))
+        self.assertEqual([r["state"] for r in rows], ["paid", "open", "upcoming"])
+        rows = subs.member_installments(self.members["late"], self.plan, self.d(6, 15))
+        self.assertEqual([r["state"] for r in rows], ["late", "late", "upcoming"])
+        self.assertEqual(rows[0]["remaining"], 4000)
+        half = subs.member_installments(self.members["half"], self.plan, self.d(1, 10))[0]
+        self.assertTrue(half["partial"])
+        self.assertEqual((half["state"], half["remaining"]), ("open", 1000))
+
+    # ----- reminders -----
+    def test_first_reminder_only_for_unpaid_and_once(self):
+        created = subs.run_reminders(self.d(1, 1))
+        self.assertEqual([(r.installment.number, r.kind) for r in created], [(1, Reminder.FIRST)])
+        self.assertEqual(created[0].recipients, 2)  # late + half; not paid, not the inactive member
+        self.assertFalse(created[0].news.is_public)
+        self.assertIn(str(self.Y), created[0].news.body)
+        self.assertIn("الأولى", created[0].news.body)
+        self.assertEqual(subs.run_reminders(self.d(1, 1)), [])  # no duplicate
+        self.assertEqual(subs.run_reminders(self.d(1, 5)), [])
+        self.assertEqual(Reminder.objects.count(), 1)
+        self.assertEqual(self.visible_titles("late"), [(Reminder.FIRST, 1)])
+        self.assertEqual(self.visible_titles("half"), [(Reminder.FIRST, 1)])
+        self.assertEqual(self.visible_titles("paid"), [])
+        self.assertEqual(self.visible_titles("fin"), [])  # not a member
+
+    def test_reminder_disappears_after_payment(self):
+        subs.run_reminders(self.d(1, 1))
+        self.client.force_login(self.users["late"])
+        self.assertIn("تذكير بالاشتراكات", self.client.get(reverse("news")).content.decode())
+        Payment.objects.create(member=self.members["late"], year=self.Y, installments=1)
+        self.assertEqual(self.visible_titles("late"), [])
+        self.assertNotIn("الدفعة الأولى من اشتراكات سنة", self.client.get(reverse("news")).content.decode())
+        # the announcement and its log stay for the bureau
+        self.assertEqual(Reminder.objects.count(), 1)
+        self.assertTrue(News.objects.filter(reminder__isnull=False).exists())
+        # partial payment does not hide it
+        self.assertEqual(self.visible_titles("half"), [(Reminder.FIRST, 1)])
+
+    def test_second_and_final_reminders_and_only_latest_shown(self):
+        subs.run_reminders(self.d(1, 1))
+        Payment.objects.create(member=self.members["half"], year=self.Y, installments=_D("0.5"))
+        second = subs.run_reminders(self.d(1, 21))
+        self.assertEqual([(r.kind, r.recipients) for r in second], [(Reminder.SECOND, 1)])  # only "late" now
+        final = subs.run_reminders(self.d(1, 28))
+        self.assertEqual([r.kind for r in final], [Reminder.FINAL])
+        self.assertEqual(self.visible_titles("late"), [(Reminder.FINAL, 1)])
+        self.assertEqual(self.visible_titles("half"), [])
+        self.assertEqual(subs.run_reminders(self.d(2, 3)), [])
+
+    def test_missed_reminders_are_not_posted_late(self):
+        self.assertEqual(subs.run_reminders(self.d(3, 1)), [])  # window of installment 1 is over
+        self.assertEqual(Reminder.objects.count(), 0)
+        # task down until the 25th: only the second reminder, not the first too
+        self.assertEqual([r.kind for r in subs.run_reminders(self.d(5, 25))], [Reminder.SECOND])
+
+    def test_changed_dates_are_followed(self):
+        Installment.objects.filter(pk=self.i1.pk).update(reminder_first=self.d(1, 10))
+        self.assertEqual(subs.run_reminders(self.d(1, 5)), [])
+        self.assertEqual(len(subs.run_reminders(self.d(1, 10))), 1)
+        Installment.objects.filter(pk=self.i1.pk).update(reminder_first=self.d(1, 12))
+        self.assertEqual(subs.run_reminders(self.d(1, 12)), [])  # already sent, not repeated
+
+    def test_auto_reminders_off(self):
+        SubscriptionYear.objects.filter(pk=self.plan.pk).update(auto_reminders=False)
+        self.assertEqual(subs.run_reminders(self.d(1, 1)), [])
+
+    def test_no_reminder_when_everyone_paid(self):
+        for k in ("late", "half"):
+            Payment.objects.create(member=self.members[k], year=self.Y, installments=1)
+        self.assertEqual(subs.run_reminders(self.d(1, 1)), [])
+
+    def test_years_do_not_mix(self):
+        other = subs.create_plan(self.Y + 1)
+        Payment.objects.create(member=self.members["late"], year=self.Y, installments=3)
+        subs.run_reminders(_dt.date(self.Y + 1, 1, 1))
+        r = Reminder.objects.get()
+        self.assertEqual(r.installment.plan, other)
+        self.assertEqual(self.visible_titles("late"), [(Reminder.FIRST, 1)])  # paid Y, not Y+1
+
+    def test_cannot_remove_installment_with_reminders(self):
+        subs.run_reminders(self.d(9, 1))
+        with self.assertRaises(ValueError):
+            subs.set_installment_count(self.plan, 2)
+        subs.set_installment_count(self.plan, 4)
+        self.assertEqual(self.plan.installments.count(), 4)
+
+    def test_command(self):
+        out = io.StringIO()
+        call_command("send_reminders", stdout=out)
+        self.assertIn("OK", out.getvalue())
+
+    # ----- pages -----
+    def test_member_space_shows_installments(self):
+        self.client.force_login(self.users["half"])
+        html = self.client.get(reverse("my_space")).content.decode()
+        self.assertEqual(self.client.get(reverse("schedule_admin")).status_code, 403)
+        self.assertIn("سجل دفعاتي", html)
+
+    def test_schedule_page(self):
+        self.client.force_login(self.users["fin"])
+        url = reverse("schedule_admin") + f"?year={self.Y}"
+        html = self.client.get(url).content.decode()
+        self.assertIn("الدفعة الأولى", html)
+        self.assertIn("عضو late", html)  # in the unpaid list
+        data = {"action": "installments", "year": self.Y, "form-TOTAL_FORMS": 3, "form-INITIAL_FORMS": 3}
+        for n, i in enumerate((self.i1, self.i2, self.i3)):
+            for f in ("amount_500", "amount_1000", "start_date", "end_date", "reminder_first",
+                      "reminder_second", "reminder_final"):
+                v = getattr(i, f)
+                data[f"form-{n}-{f}"] = v.isoformat() if hasattr(v, "isoformat") else v
+            data[f"form-{n}-id"] = i.pk
+        bad = dict(data, **{"form-0-end_date": self.d(1, 1).isoformat(),
+                            "form-0-start_date": self.d(1, 15).isoformat()})
+        r = self.client.post(reverse("schedule_admin"), bad)
+        self.assertEqual(r.status_code, 200)  # errors shown, nothing saved
+        self.i1.refresh_from_db()
+        self.assertEqual(self.i1.start_date, self.d(1, 1))
+        good = dict(data, **{"form-1-amount_1000": 5000})
+        self.assertEqual(self.client.post(reverse("schedule_admin"), good).status_code, 302)
+        self.i2.refresh_from_db()
+        self.assertEqual(self.i2.amount_1000, 5000)
+        r = self.client.post(reverse("schedule_admin"), {"action": "settings", "year": self.Y, "count": 3})
+        self.assertFalse(SubscriptionYear.objects.get(pk=self.plan.pk).auto_reminders)
+        r = self.client.post(reverse("schedule_admin"), {"action": "create_year", "new_year": self.Y + 3, "count": 4})
+        self.assertEqual(SubscriptionYear.objects.get(year=self.Y + 3).installments.count(), 4)

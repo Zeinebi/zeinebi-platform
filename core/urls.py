@@ -21,5 +21,6 @@ urlpatterns = [
     path("manage/stats/", views.stats, name="stats"),
     path("manage/members/", views.members_admin, name="members_admin"),
     path("manage/accounts/", views.accounts_admin, name="accounts_admin"),
+    path("manage/schedule/", views.schedule_admin, name="schedule_admin"),
     path("manage/<slug:res>/", views.manage, name="manage"),
 ]

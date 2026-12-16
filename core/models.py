@@ -35,8 +35,15 @@ class Member(models.Model):
         return self.category * MONTHS_PER_INSTALLMENT
 
     def year_due(self, year):
-        """Amount due for the year so far (full year for past years)."""
+        """Amount due for the year so far (full year for past years).
+
+        With a payment schedule for the year (SubscriptionYear), an installment is due
+        once its start date has come; otherwise the historical rule applies
+        (3 installments of 4 months, due when their period starts)."""
         today = timezone.localdate()
+        plan = SubscriptionYear.objects.filter(year=year).first()
+        if plan is not None:
+            return sum(i.amount_for(self) for i in plan.installments.all() if i.start_date <= today)
         if year < today.year:
             n = INSTALLMENTS_PER_YEAR
         elif year > today.year:
@@ -74,7 +81,13 @@ class Payment(models.Model):
 
     def save(self, *args, **kwargs):
         if not self.amount:
-            self.amount = int(self.installments * self.member.installment_amount)
+            plan = SubscriptionYear.objects.filter(year=self.year).first()
+            if plan is not None and plan.installments.exists():
+                before = self.member.payments.filter(year=self.year).exclude(pk=self.pk)
+                done = before.aggregate(s=Sum("installments"))["s"] or Decimal(0)
+                self.amount = plan.amount_for_units(self.member, done, Decimal(self.installments))
+            else:
+                self.amount = int(self.installments * self.member.installment_amount)
         super().save(*args, **kwargs)
 
     def __str__(self):
@@ -170,3 +183,104 @@ class Message(models.Model):
 
     def __str__(self):
         return f"{self.get_kind_display()} — {self.name}"
+
+
+# ---------------------------------------------------------------------------
+# Payment schedule and automatic reminders
+# ---------------------------------------------------------------------------
+class SubscriptionYear(models.Model):
+    """The subscription schedule of one year: its installments and reminder settings."""
+    year = models.PositiveIntegerField("سنة الاشتراك", unique=True)
+    auto_reminders = models.BooleanField("التذكيرات التلقائية مفعّلة", default=True)
+
+    class Meta:
+        verbose_name = "جدول اشتراكات سنة"
+        verbose_name_plural = "جداول الاشتراكات"
+        ordering = ["-year"]
+
+    def __str__(self):
+        return f"اشتراكات {self.year}"
+
+    def amount_for_units(self, member, done, units):
+        """Price of `units` installments for `member`, starting after `done` already paid."""
+        insts = list(self.installments.all())
+        total, pos, end = Decimal(0), Decimal(done), Decimal(done) + Decimal(units)
+        while pos < end:
+            idx = int(pos)  # 0-based installment being paid
+            step = min(Decimal(1) - (pos - idx), end - pos)
+            inst = insts[idx] if idx < len(insts) else (insts[-1] if insts else None)
+            price = inst.amount_for(member) if inst else member.installment_amount
+            total += step * price
+            pos += step
+        return int(total)
+
+
+class Installment(models.Model):
+    plan = models.ForeignKey(SubscriptionYear, on_delete=models.CASCADE, related_name="installments",
+                             verbose_name="السنة")
+    number = models.PositiveSmallIntegerField("رقم الدفعة")
+    amount_500 = models.PositiveIntegerField("قيمة الدفعة — فئة 500", default=2000)
+    amount_1000 = models.PositiveIntegerField("قيمة الدفعة — فئة 1000", default=4000)
+    start_date = models.DateField("بداية الدفعة")
+    end_date = models.DateField("نهاية فترة التسديد")
+    reminder_first = models.DateField("التذكير الأول", null=True, blank=True)
+    reminder_second = models.DateField("التذكير الثاني", null=True, blank=True)
+    reminder_final = models.DateField("التذكير الأخير", null=True, blank=True)
+
+    ORDINALS = {1: "الأولى", 2: "الثانية", 3: "الثالثة", 4: "الرابعة", 5: "الخامسة", 6: "السادسة",
+                7: "السابعة", 8: "الثامنة", 9: "التاسعة", 10: "العاشرة", 11: "الحادية عشرة", 12: "الثانية عشرة"}
+
+    class Meta:
+        verbose_name = "دفعة مجدولة"
+        verbose_name_plural = "الدفعات المجدولة"
+        ordering = ["plan", "number"]
+        constraints = [models.UniqueConstraint(fields=["plan", "number"], name="uniq_installment_number")]
+
+    def __str__(self):
+        return f"الدفعة {self.ordinal} — {self.plan.year}"
+
+    @property
+    def ordinal(self):
+        return self.ORDINALS.get(self.number, str(self.number))
+
+    def amount_for(self, member):
+        return self.amount_500 if member.category == 500 else self.amount_1000
+
+    def clean(self):
+        from django.core.exceptions import ValidationError
+        errors = {}
+        if self.start_date and self.end_date and self.end_date < self.start_date:
+            errors["end_date"] = "نهاية فترة التسديد قبل بدايتها."
+        if self.start_date:
+            for f in ("reminder_first", "reminder_second", "reminder_final"):
+                d = getattr(self, f)
+                if d and d < self.start_date:
+                    errors[f] = "التذكير قبل بداية الدفعة."
+        seq = [d for d in (self.reminder_first, self.reminder_second, self.reminder_final) if d]
+        if seq != sorted(seq):
+            errors.setdefault("reminder_second", "يجب أن تكون التذكيرات بالترتيب: الأول ثم الثاني ثم الأخير.")
+        if errors:
+            raise ValidationError(errors)
+
+
+class Reminder(models.Model):
+    """One automatic reminder (internal announcement) for one installment. Created at most once."""
+    FIRST, SECOND, FINAL = "first", "second", "final"
+    KIND_CHOICES = [(FIRST, "التذكير الأول"), (SECOND, "التذكير الثاني"), (FINAL, "التذكير الأخير")]
+
+    installment = models.ForeignKey(Installment, on_delete=models.PROTECT, related_name="reminders",
+                                    verbose_name="الدفعة")
+    kind = models.CharField("النوع", max_length=10, choices=KIND_CHOICES)
+    news = models.OneToOneField(News, null=True, blank=True, on_delete=models.SET_NULL,
+                                related_name="reminder", verbose_name="الإعلان")
+    created = models.DateTimeField("تاريخ الإنشاء", default=timezone.now)
+    recipients = models.PositiveIntegerField("عدد الأعضاء المعنيين عند الإنشاء", default=0)
+
+    class Meta:
+        verbose_name = "تذكير"
+        verbose_name_plural = "سجل التذكيرات"
+        ordering = ["-created"]
+        constraints = [models.UniqueConstraint(fields=["installment", "kind"], name="uniq_reminder_kind")]
+
+    def __str__(self):
+        return f"{self.get_kind_display()} — {self.installment}"
