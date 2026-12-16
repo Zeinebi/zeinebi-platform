@@ -499,3 +499,20 @@ class SubscriptionScheduleTests(TestCase):
         self.assertFalse(SubscriptionYear.objects.get(pk=self.plan.pk).auto_reminders)
         r = self.client.post(reverse("schedule_admin"), {"action": "create_year", "new_year": self.Y + 3, "count": 4})
         self.assertEqual(SubscriptionYear.objects.get(year=self.Y + 3).installments.count(), 4)
+
+
+class CronEndpointTests(TestCase):
+    TOKEN = "t" * 32
+
+    def test_cron_endpoint(self):
+        import os
+        from unittest import mock
+        url = reverse("cron_reminders", args=[self.TOKEN])
+        with mock.patch.dict(os.environ, {"CRON_TOKEN": ""}):
+            self.assertEqual(self.client.get(url).status_code, 404)  # disabled without a token
+        with mock.patch.dict(os.environ, {"CRON_TOKEN": self.TOKEN}):
+            self.assertEqual(self.client.get(reverse("cron_reminders", args=["x" * 32])).status_code, 404)
+            r = self.client.get(url)
+            self.assertEqual(r.status_code, 200)
+            self.assertTrue(r.content.startswith(b"OK"))
+            self.assertTrue(SubscriptionYear.objects.exists())  # the job ran

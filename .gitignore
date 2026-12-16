@@ -11,3 +11,5 @@ core/seed_data/private.py
 *_ACCOUNTS.pdf
 *.sqlite3
 .env
+cron_token.txt
+CRON_URL.txt

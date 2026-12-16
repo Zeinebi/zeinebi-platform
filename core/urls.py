@@ -22,5 +22,6 @@ urlpatterns = [
     path("manage/members/", views.members_admin, name="members_admin"),
     path("manage/accounts/", views.accounts_admin, name="accounts_admin"),
     path("manage/schedule/", views.schedule_admin, name="schedule_admin"),
+    path("cron/reminders/<str:token>/", views.cron_reminders, name="cron_reminders"),
     path("manage/<slug:res>/", views.manage, name="manage"),
 ]

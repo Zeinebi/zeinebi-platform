@@ -630,6 +630,29 @@ def schedule_admin(request):
     })
 
 
+def _cron_token():
+    """Token of the external daily cron: CRON_TOKEN, or cron_token.txt next to manage.py (never in git)."""
+    import os
+    from django.conf import settings
+    tok = os.environ.get("CRON_TOKEN", "")
+    if not tok:
+        f = settings.BASE_DIR / "cron_token.txt"
+        if f.exists():
+            tok = f.read_text(encoding="utf-8").strip()
+    return tok
+
+
+def cron_reminders(request, token):
+    """Called once a day by an external cron service (free PythonAnywhere accounts have no
+    scheduled tasks). Same job as `manage.py send_reminders`; idempotent."""
+    import secrets
+    expected = _cron_token()
+    if len(expected) < 20 or not secrets.compare_digest(token, expected):
+        raise Http404
+    created = subs.run_reminders()
+    return HttpResponse(f"OK {len(created)}\n", content_type="text/plain")
+
+
 from django.contrib.auth.views import PasswordChangeView as _PasswordChangeView
 
 
