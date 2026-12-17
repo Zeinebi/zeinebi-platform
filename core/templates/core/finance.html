@@ -4,10 +4,10 @@
   <div class="eyebrow">الشفافية المالية</div><h1 class="page">التقرير المالي للمكتب</h1>
   <p class="lead">المجاميع العامة للمداخيل والمصاريف بالأوقية القديمة. هذه الصفحة خاصة بالمستعملين المسجّلين.</p>
   {% include "core/_ledger.html" %}
-  <div class="grid g2">
-    <div class="card wm"><h3>المداخيل حسب البند</h3><div class="bars">{% for r in income %}
-      <div class="bar-row"><span>{{ r.label }}</span><div class="bar-track"><div class="bar-fill" style="width:{{ r.pct }}%"></div></div><span class="v">{{ r.amount|money }}</span></div>{% endfor %}</div></div>
-    <div class="card wm out"><h3>المصاريف حسب البند</h3><div class="bars">{% for r in expense %}
-      <div class="bar-row"><span>{{ r.label }}</span><div class="bar-track"><div class="bar-fill" style="width:{{ r.pct }}%"></div></div><span class="v">{{ r.amount|money }}</span></div>{% endfor %}</div></div>
+  <div class="grid g2 charts">
+    <div class="card chart-card"><h3>المداخيل حسب البند</h3>{{ c_in }}</div>
+    <div class="card chart-card"><h3>المصاريف حسب البند</h3>{{ c_out }}</div>
+    <div class="card chart-card wide-2"><h3>الحركة الشهرية {{ chart_year }}</h3>
+      <p class="muted">الاشتراكات والتبرعات المحصَّلة مقابل المصاريف، في كل شهر.</p>{{ c_month_legend }}<div class="chart-scroll">{{ c_month }}</div></div>
   </div>
 </div></section>{% endblock %}

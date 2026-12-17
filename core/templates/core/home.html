@@ -15,13 +15,23 @@
       <img class="hero-logo" src="{% static 'core/logo.webp' %}" alt="شعار منظمة بلات للتكافل الاجتماعي والتنمية">
     </div>
     <div class="hero-stats">
-      <div class="hs hs-blue"><span class="hs-ico">{% icon "users" %}</span><small>الأعضاء</small><b>{{ n_members }}</b><span class="hs-sub">عضواً مسجّلاً</span>{% icon "users" "hs-wm" %}</div>
-      <div class="hs hs-gold"><span class="hs-ico">{% icon "trophy" %}</span><small>المنجزات</small><b>{{ n_achievements }}</b><span class="hs-sub">إنجازاً</span>{% icon "trophy" "hs-wm" %}</div>
-      <div class="hs hs-green"><span class="hs-ico">{% icon "gift" %}</span><small>المتبرعون</small><b>{{ n_donors }}</b><span class="hs-sub">متبرعاً</span>{% icon "gift" "hs-wm" %}</div>
-      {% if user.is_authenticated %}<div class="hs hs-gold"><span class="hs-ico">{% icon "wallet" %}</span><small>الرصيد الحالي</small><b>{{ balance|money }}</b><span class="hs-sub">أوقية قديمة</span>{% icon "wallet" "hs-wm" %}</div>{% else %}<div class="hs hs-green"><span class="hs-ico">{% icon "pin" %}</span><small>مناطق النشاط</small><b>3</b><span class="hs-sub">مناطق</span>{% icon "pin" "hs-wm" %}</div>{% endif %}
+      <div class="hs hs-blue"><span class="hs-ico">{% icon "users" %}</span><small>الأعضاء</small><b data-count="{{ n_members }}">{{ n_members }}</b><span class="hs-sub">عضواً مسجّلاً</span>{% icon "users" "hs-wm" %}</div>
+      <div class="hs hs-gold"><span class="hs-ico">{% icon "trophy" %}</span><small>المنجزات</small><b data-count="{{ n_achievements }}">{{ n_achievements }}</b><span class="hs-sub">إنجازاً</span>{% icon "trophy" "hs-wm" %}</div>
+      <div class="hs hs-green"><span class="hs-ico">{% icon "gift" %}</span><small>المتبرعون</small><b data-count="{{ n_donors }}">{{ n_donors }}</b><span class="hs-sub">متبرعاً</span>{% icon "gift" "hs-wm" %}</div>
+      {% if user.is_authenticated %}<div class="hs hs-gold"><span class="hs-ico">{% icon "wallet" %}</span><small>الرصيد الحالي</small><b data-count="{{ balance|stringformat:'d' }}">{{ balance|money }}</b><span class="hs-sub">أوقية قديمة</span>{% icon "wallet" "hs-wm" %}</div>{% else %}<div class="hs hs-green"><span class="hs-ico">{% icon "pin" %}</span><small>مناطق النشاط</small><b>3</b><span class="hs-sub">مناطق</span>{% icon "pin" "hs-wm" %}</div>{% endif %}
     </div>
   </div>
 </section>
+{% if c_ach %}
+<section class="ach-chart"><div class="wrap">
+  <div class="grid g2" style="align-items:center">
+    <div><div class="eyebrow">مسيرة المكتب</div><h2>منجزاتنا عبر السنين</h2>
+      <p class="lead">عدد الأنشطة والمبادرات التي أنجزها المكتب في كل سنة: مسابقات، وتكريم للمتفوقين، وسقاية، وحملات تضامن.</p>
+      <a class="btn line" href="{% url 'achievements' %}">كل المنجزات ←</a></div>
+    <div class="card chart-card">{{ c_ach }}</div>
+  </div>
+</div></section>
+{% endif %}
 {% if news %}
 <section><div class="wrap">
   <div class="eyebrow">آخر الأخبار</div><h2>جديد المكتب</h2>
@@ -30,4 +40,16 @@
   {% endfor %}</div>
 </div></section>
 {% endif %}
+<script>
+(function(){
+  var els=document.querySelectorAll(".hero-stats b[data-count]");
+  if(!els.length||window.matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+  function fmt(n){return String(n).replace(/\B(?=(\d{3})+(?!\d))/g," ")}
+  function run(el){var end=parseInt(el.dataset.count,10);if(!(end>0))return;var t0=null,d=1200;
+    function step(t){if(!t0)t0=t;var p=Math.min((t-t0)/d,1),e=1-Math.pow(1-p,3);el.textContent=fmt(Math.round(end*e));if(p<1)requestAnimationFrame(step)}
+    el.textContent="0";requestAnimationFrame(step)}
+  if("IntersectionObserver" in window){var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){run(e.target);io.unobserve(e.target)}})});els.forEach(function(el){io.observe(el)})}
+  else els.forEach(run);
+})();
+</script>
 {% endblock %}

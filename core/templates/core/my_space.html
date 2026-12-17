@@ -7,6 +7,12 @@
     <div class="card kpi {% if total_arrears %}out{% else %}in{% endif %}"><small>المتأخرات</small><b>{{ total_arrears|money }}</b><span class="unit">{% if total_arrears %}يُرجى التسديد لدى مسؤول المالية{% else %}لا متأخرات — شكراً لك{% endif %}</span></div>
     <div class="card"><h3>بياناتي</h3><form class="f" method="post">{% csrf_token %}{{ form.as_p }}<button class="btn blue sm">حفظ</button></form></div>
   </div>
+  <div class="grid g2 charts" style="margin-bottom:18px">
+    <div class="card ring-card">{{ progress.ring }}<div><h3>تقدّمي في {{ progress.year }}</h3>
+      {% if progress.done >= progress.total %}<p>سدّدت كل دفعات السنة. شكراً لك!</p>
+      {% else %}<p>سدّدت <b>{{ progress.done }}</b> من <b>{{ progress.total }}</b> دفعات هذه السنة.</p>{% endif %}</div></div>
+    <div class="card chart-card"><h3>سنواتي</h3>{{ my_years_legend }}{{ my_years }}</div>
+  </div>
   {% for sc in schedule %}
   <h2>دفعات {{ sc.plan.year }} <span class="pill ok">مسدَّدة {{ sc.n_paid }}</span> <span class="pill {% if sc.n_left %}mid{% else %}ok{% endif %}">متبقية {{ sc.n_left }}</span></h2>
   {% if sc.to_pay %}<div class="card" style="margin-bottom:12px;border-inline-start:4px solid var(--red)"><b>دفعات مستحقة عليك الآن:</b>

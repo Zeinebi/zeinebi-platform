@@ -655,6 +655,33 @@ class ImprovementsTests(TestCase):
         self.login(self.member_user)
         self.assertEqual(self.client.get(reverse("annual_report", args=[2026])).status_code, 403)
 
+    # charts (statistics, financial report, member space, home)
+    def test_charts(self):
+        from . import charts as ch
+        svg = ch.bars(["2025", "2026"], [("x", [3, 0], ch.BLUE)])
+        self.assertIn('<svg class="chart"', svg)
+        self.assertNotRegex(svg, r'=[0-9.]+/>')  # every attribute quoted (an unquoted one breaks the SVG)
+        self.assertIn("لا توجد بيانات", ch.bars([], []))
+        self.assertIn("polyline", ch.lines(["a", "b", "c"], [("n", [0, -5000, 2000], ch.GREEN, False)]))
+        self.assertIn("1\u202f000", ch.donut([("a", 1000, ch.RED), ("b", 0, ch.BLUE)], "x"))
+        self.login("admin")
+        html = self.client.get(reverse("stats")).content.decode()
+        for title in ("منحنى التحصيل", "حالة الأعضاء", "توزيع المتأخرات", "مقارنة السنوات", "الفئات",
+                      "المصاريف حسب البند", "تطور الصافي", "أثر التذكيرات"):
+            self.assertIn(title, html)
+        self.assertGreaterEqual(html.count('<svg class="chart"'), 7)
+        self.login(self.member_user)
+        html = self.client.get(reverse("finance")).content.decode()
+        self.assertGreaterEqual(html.count('<svg class="chart"'), 3)
+        html = self.client.get(reverse("my_space")).content.decode()
+        self.assertIn("تقدّمي في", html)
+        self.assertGreaterEqual(html.count('<svg class="chart"'), 2)
+        self.client.logout()
+        html = self.client.get(reverse("home")).content.decode()
+        self.assertIn("منجزاتنا عبر السنين", html)
+        self.assertIn("data-count", html)
+        self.assertNotIn("الرصيد", html.split("منجزاتنا عبر السنين")[1])  # no money figures for visitors
+
     # 11. whatsapp
     def test_whatsapp_links(self):
         from .templatetags.core_extras import wa_link, wa_phone

@@ -1,5 +1,6 @@
 import csv
 import datetime
+import math
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -65,7 +66,21 @@ def home(request):
         "n_donors": Donation.objects.values("donor_name").distinct().count(),
         "balance": tin - tout,
         "news": _visible_news(request.user)[:3],
+        "c_ach": _achievements_chart(),
     })
+
+
+def _achievements_chart():
+    from . import charts as ch
+    counts = {}
+    for y in Achievement.objects.values_list("year", flat=True):
+        for yy in (["2025", "2026"] if y == "both" else [y]):
+            counts[yy] = counts.get(yy, 0) + 1
+    if not counts:
+        return ""
+    ys = sorted(counts)
+    return ch.bars(ys, [("المنجزات", [counts[y] for y in ys], ch.GOLD)], height=200, label="المنجزات حسب السنة",
+                   show_values=True, unit="إنجاز")
 
 
 VALUES = [
@@ -91,9 +106,27 @@ def achievements(request):
 
 @login_required
 def finance(request):
+    from . import charts as ch
+    from django.db.models.functions import TruncMonth
     income, expense, tin, tout = _ledger()
+    y = timezone.localdate().year
+    inc_m, out_m = [0] * 12, [0] * 12
+    for qs in (Payment.objects.filter(date__year=y), Donation.objects.filter(date__year=y)):
+        for d, a in qs.values_list("date", "amount"):
+            inc_m[d.month - 1] += a
+    for d, a in LedgerEntry.objects.filter(kind="out", date__year=y).values_list("date", "amount"):
+        out_m[d.month - 1] += a
+    last = max([i for i in range(12) if inc_m[i] or out_m[i]] + [timezone.localdate().month - 1])
+    ser = [("الاشتراكات والتبرعات", inc_m[:last + 1], ch.BLUE), ("المصاريف", out_m[:last + 1], ch.RED)]
     return render(request, "core/finance.html", {
-        "income": income, "expense": expense, "tin": tin, "tout": tout, "balance": tin - tout})
+        "income": income, "expense": expense, "tin": tin, "tout": tout, "balance": tin - tout, "chart_year": y,
+        "c_in": ch.donut([(r.label, r.amount, ch.PALETTE[i % 8]) for i, r in enumerate(income)],
+                         ch.short(tin), "المداخيل", label="المداخيل حسب البند", unit="أوقية", stack=True),
+        "c_out": ch.donut([(r.label, r.amount, [ch.RED, "#d9822b", ch.GOLD, "#6b3a1f", "#7c5cbf", "#9aa7b3", ch.BLUE, ch.GREEN][i % 8])
+                           for i, r in enumerate(expense)], ch.short(tout), "المصاريف", label="المصاريف حسب البند", unit="أوقية", stack=True),
+        "c_month": ch.bars(MONTHS_AR[:last + 1], ser, height=280, label="المداخيل والمصاريف شهرياً", show_values=False, width=960),
+        "c_month_legend": ch.legend([(n, c) for n, _, c in ser]),
+    })
 
 
 def news(request):
@@ -180,10 +213,27 @@ def my_space(request):
     internal = list(_visible_news(request.user).filter(is_public=False)
                     .select_related("reminder__installment__plan")[:5])
     subs.attach_my_due(internal, m)
+    from . import charts as ch
+    cur = next((sc for sc in schedule if sc["plan"].year == today.year), None)
+    if cur:
+        n_all = len(cur["rows"])
+        done = sum(1 for r in cur["rows"] if r["state"] == "paid")
+        progress = {"done": done, "total": n_all, "year": today.year,
+                    "ring": ch.ring(round(done * 100 / n_all) if n_all else 0, f"{done}/{n_all}", "دفعات",
+                                    color=ch.GREEN if done == n_all else ch.BLUE)}
+    else:
+        n_all = n_installments(today.year)
+        done = float(m.year_installments(today.year))
+        progress = {"done": int(done), "total": n_all, "year": today.year,
+                    "ring": ch.ring(round(min(done, n_all) * 100 / n_all), f"{int(done)}/{n_all}", "دفعات")}
+    yrs = sorted(summary, key=lambda s: s["year"])
+    ser = [("المدفوع", [s["paid"] for s in yrs], ch.BLUE), ("المستحق", [s["due"] for s in yrs], "#c9d2de")]
+    my_years = ch.bars([str(s["year"]) for s in yrs], ser, height=200, label="ما دفعته في كل سنة")
+    my_years_legend = ch.legend([(n, c) for n, _, c in ser])
     return render(request, "core/my_space.html", {
         "m": m, "form": form, "summary": summary, "payments": Payment.all_objects.filter(member=m).select_related("recorded_by"),
         "donations": m.donations.all(), "schedule": schedule,
-        "internal_news": internal,
+        "internal_news": internal, "progress": progress, "my_years": my_years, "my_years_legend": my_years_legend,
         "total_arrears": sum(s["arrears"] for s in summary),
     })
 
@@ -452,8 +502,11 @@ def stats(request):
         months.setdefault(row["m"], {"subs": 0, "in": 0, "out": 0})["subs"] = row["s"]
     for row in Donation.objects.filter(date__gte=start).annotate(m=TruncMonth("date")).values("m").annotate(s=Sum("amount")):
         months.setdefault(row["m"], {"subs": 0, "in": 0, "out": 0})["in"] += row["s"]
-    for row in LedgerEntry.objects.filter(date__gte=start).annotate(m=TruncMonth("date")).values("m", "kind").annotate(s=Sum("amount")):
-        months.setdefault(row["m"], {"subs": 0, "in": 0, "out": 0})["in" if row["kind"] == "in" else "out"] += row["s"]
+    # ledger income lines are yearly summaries (previous balance, total subscriptions...), not monthly
+    # flows: counting them here would add the subscriptions twice, so only ledger expenses are used.
+    for row in (LedgerEntry.objects.filter(date__gte=start, kind="out").annotate(m=TruncMonth("date"))
+                .values("m").annotate(s=Sum("amount"))):
+        months.setdefault(row["m"], {"subs": 0, "in": 0, "out": 0})["out"] += row["s"]
     month_rows = []
     d = start
     while d <= today:
@@ -463,11 +516,135 @@ def stats(request):
     top = max([max(r["inc"], r["out"]) for r in month_rows] + [1])
     for r in month_rows:
         r["pi"], r["po"] = round(r["inc"] * 100 / top), round(r["out"] * 100 / top)
+    ctx = _stats_charts(today, month_rows, by_cat)
     return render(request, "core/stats.html", {
+        **ctx,
         "by_year": by_year, "by_cat": by_cat, "inst_rows": inst_rows, "month_rows": month_rows,
         "n_members": Member.objects.count(), "n_active": n_active,
         "n_accounts": Member.objects.exclude(user=None).count(),
         "report_years": sorted(set(Payment.objects.values_list("year", flat=True)) | {today.year}, reverse=True)})
+
+
+MONTHS_AR = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"]
+
+
+def _member_years():
+    today = timezone.localdate()
+    return sorted(set(Payment.objects.values_list("year", flat=True))
+                  | set(SubscriptionYear.objects.filter(year__lte=today.year).values_list("year", flat=True))
+                  | {today.year})
+
+
+def _stats_charts(today, month_rows, by_cat):
+    """Data + SVG for the charts of the statistics page."""
+    from . import charts as ch
+    y = today.year
+    members = list(Member.objects.filter(active=True))
+    out = {"chart_year": y}
+
+    # 1. collection curve: cumulative subscriptions received vs expected, January -> this month
+    paid_m = [0] * 12
+    for d, a in Payment.objects.filter(year=y).values_list("date", "amount"):
+        m = 0 if d.year < y else (11 if d.year > y else d.month - 1)
+        paid_m[m] += a
+    plan = SubscriptionYear.objects.filter(year=y).first()
+    exp_m = [0] * 12
+    if plan:
+        n500 = sum(1 for m in members if m.category == 500)
+        n1000 = len(members) - n500
+        for inst in plan.installments.all():
+            if inst.start_date.year == y:
+                exp_m[inst.start_date.month - 1] += inst.amount_500 * n500 + inst.amount_1000 * n1000
+    upto = today.month
+    cum_paid, cum_exp, a, b = [], [], 0, 0
+    for i in range(upto):
+        a += paid_m[i]; b += exp_m[i]
+        cum_paid.append(a); cum_exp.append(b)
+    series = [("المحصَّل فعلاً", cum_paid, ch.BLUE, False)]
+    if plan:
+        series.append(("المتوقع حسب جدول الدفعات", cum_exp, ch.GOLD, True))
+    out["c_collect"] = ch.lines(MONTHS_AR[:upto], series, label="منحنى التحصيل", width=960, height=300)
+    out["c_collect_legend"] = ch.legend([(n, c, d) for n, _, c, d in series])
+    out["collect_gap"] = max(b - a, 0) if plan else None
+
+    # 2. member status this year, 4. arrears histogram, 5. categories
+    years = _member_years()
+    st = {"full": 0, "partial": 0, "none": 0, "nodue": 0}
+    hist = [0, 0, 0, 0, 0]  # 0, 1, 2, 3, 4+ installments late
+    col_cat = {500: 0, 1000: 0}
+    for m in members:
+        due, paid = m.year_due(y), m.year_paid(y)
+        col_cat[m.category] = col_cat.get(m.category, 0) + paid
+        if due <= 0:
+            st["nodue"] += 1
+        elif paid >= due:
+            st["full"] += 1
+        elif paid > 0:
+            st["partial"] += 1
+        else:
+            st["none"] += 1
+        arrears = sum(m.year_arrears(yy) for yy in years)
+        k = math.ceil(arrears / m.installment_amount) if arrears and m.installment_amount else 0
+        hist[min(k, 4)] += 1
+    segs = [("مسدَّد بالكامل", st["full"], ch.GREEN), ("مسدَّد جزئياً", st["partial"], ch.GOLD),
+            ("لم يدفع شيئاً", st["none"], ch.RED)]
+    if st["nodue"]:
+        segs.append(("لا شيء مستحق بعد", st["nodue"], "#9aa7b3"))
+    rate = round(st["full"] * 100 / len(members)) if members else 0
+    out["c_status"] = ch.donut(segs, f"{rate}%", "مسدَّد بالكامل", label="حالة الأعضاء", unit="عضو")
+    out["c_hist"] = ch.bars(["لا متأخرات", "دفعة واحدة", "دفعتان", "3 دفعات", "4 أو أكثر"],
+                            [("عدد الأعضاء", hist, ch.RED)], height=220, label="توزيع المتأخرات", unit="عضو")
+    out["hist_late"] = sum(hist[1:])
+    cats = [c for c in by_cat]
+    out["c_cat_n"] = ch.donut([(f"فئة {ch.fmt(c['category'])}", c["n"], ch.PALETTE[i]) for i, c in enumerate(cats)],
+                              str(sum(c["n"] for c in cats)), "عضواً", label="الأعضاء حسب الفئة", size=170, unit="عضو")
+    out["c_cat_amt"] = ch.donut([(f"فئة {ch.fmt(k)}", v, ch.PALETTE[i]) for i, (k, v) in enumerate(sorted(col_cat.items()))],
+                                ch.short(sum(col_cat.values())), f"محصَّل {y}", label="المحصَّل حسب الفئة", size=170,
+                                unit="أوقية")
+
+    # 3. year comparison: subscriptions / donations / expenses
+    from django.db.models.functions import ExtractYear
+    don = dict(Donation.objects.annotate(yy=ExtractYear("date")).values("yy").annotate(s=Sum("amount")).values_list("yy", "s"))
+    exp = dict(LedgerEntry.objects.filter(kind="out").annotate(yy=ExtractYear("date")).values("yy")
+               .annotate(s=Sum("amount")).values_list("yy", "s"))
+    sub = dict(Payment.objects.values("year").annotate(s=Sum("amount")).values_list("year", "s"))
+    cyears = sorted(set(sub) | set(don) | set(exp))[-4:]
+    ser = [("الاشتراكات", [sub.get(v, 0) for v in cyears], ch.BLUE),
+           ("التبرعات", [don.get(v, 0) for v in cyears], ch.GOLD),
+           ("المصاريف", [exp.get(v, 0) for v in cyears], ch.RED)]
+    out["c_years"] = ch.bars([str(v) for v in cyears], ser, label="مقارنة السنوات")
+    out["c_years_legend"] = ch.legend([(n, c) for n, _, c in ser])
+
+    # 6. expenses by item
+    rows = list(LedgerEntry.objects.filter(kind="out").values("label").annotate(s=Sum("amount")).order_by("-s")[:8])
+    top = max([r["s"] for r in rows] + [1])
+    for r in rows:
+        r["pct"] = round(r["s"] * 100 / top)
+    out["exp_items"] = rows
+
+    # 7. cumulative net (income - expenses) over the last 12 months
+    net, acc = [], 0
+    for r in month_rows:
+        acc += r["inc"] - r["out"]
+        net.append(acc)
+    out["c_net"] = ch.lines([f"{r['m']:%m/%y}" for r in month_rows], [("الصافي التراكمي", net, ch.GREEN, False)],
+                            label="تطور الصافي")
+
+    # 8. effect of reminders: members concerned vs members who paid within 14 days
+    rem = list(Reminder.objects.select_related("installment__plan").order_by("-created")[:8])[::-1]
+    concerned, payers, labels = [], [], []
+    for r in rem:
+        d0 = timezone.localtime(r.created).date()
+        n = (Payment.objects.filter(year=r.installment.plan.year, date__gte=d0, date__lte=d0 + datetime.timedelta(days=14))
+             .values("member").distinct().count())
+        concerned.append(r.recipients)
+        payers.append(min(n, r.recipients) if r.recipients else n)
+        labels.append(f"{r.get_kind_display().replace('التذكير ', '')} · د{r.installment.number}")
+    if rem:
+        ser = [("المعنيون بالتذكير", concerned, "#9aa7b3"), ("سدّدوا خلال 14 يوماً", payers, ch.GREEN)]
+        out["c_rem"] = ch.bars(labels, ser, height=220, label="أثر التذكيرات", unit="عضو")
+        out["c_rem_legend"] = ch.legend([(n, c) for n, _, c in ser])
+    return out
 
 
 # ---------------------------------------------------------------------------
