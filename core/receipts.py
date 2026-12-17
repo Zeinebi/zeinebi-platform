@@ -24,6 +24,21 @@ def _money(n):
     return f"{int(n):,}".replace(",", " ")
 
 
+_LOGO = {}
+
+
+def _logo_jpeg(path, side=280):
+    """Small JPEG copy of the logo (the 640 px original made every receipt ~800 KB)."""
+    if "img" not in _LOGO:
+        from PIL import Image
+        im = Image.open(path).convert("RGB")
+        im.thumbnail((side, side))
+        out = BytesIO()
+        im.save(out, "JPEG", quality=88)
+        _LOGO["img"] = out.getvalue()
+    return BytesIO(_LOGO["img"])
+
+
 def _register_fonts():
     from reportlab.pdfbase import pdfmetrics
     from reportlab.pdfbase.ttfonts import TTFont
@@ -79,7 +94,7 @@ def receipt_pdf(p):
         path.circle(cx, cy, r - 1.2 * mm)
         c.clipPath(path, stroke=0, fill=0)
         s = 2 * (r - 1.2 * mm)
-        c.drawImage(ImageReader(str(logo)), cx - s / 2, cy - s / 2, s, s, mask="auto")
+        c.drawImage(ImageReader(_logo_jpeg(logo)), cx - s / 2, cy - s / 2, s, s)
         c.restoreState()
     except Exception:
         c.restoreState()
