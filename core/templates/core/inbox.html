@@ -4,9 +4,11 @@
   <div class="eyebrow">الرسائل</div><h1 class="page">صندوق الوارد</h1>
   <div class="grid">{% for m in items %}
     <div class="card msg" {% if m.handled %}style="opacity:.6"{% endif %}>
-      <span class="pill {% if m.kind == 'join' %}mid{% else %}ok{% endif %}">{{ m.get_kind_display }}</span>
+      <span class="pill {% if m.kind == 'join' %}mid{% elif m.kind == 'reset' %}no{% else %}ok{% endif %}">{{ m.get_kind_display }}</span>
       <b>{{ m.name }}</b> {% if m.phone %}— <bdi>{{ m.phone }}</bdi>{% endif %} <small style="color:var(--muted)">{{ m.created|date:"d/m/Y H:i" }}</small>
       <p style="margin-top:8px">{{ m.body|linebreaksbr }}</p>
+      {% if m.kind == 'reset' and not m.handled %}<p class="muted" style="font-size:.88rem">تأكد من هوية صاحب الطلب (بالهاتف مثلاً)، ثم افتح حسابه واضغط «كلمة مرور مؤقتة جديدة». يُعلَّم الطلب كمعالَج تلقائياً.
+        <a class="btn line sm" href="{% url 'accounts_admin' %}?q={{ m.name|urlencode }}">فتح الحسابات ←</a></p>{% endif %}
       {% if not m.handled %}<form method="post" style="margin-top:10px">{% csrf_token %}<input type="hidden" name="id" value="{{ m.pk }}"><button class="btn line sm">✓ تمت المعالجة</button></form>{% endif %}
     </div>
   {% empty %}<p>لا توجد رسائل.</p>{% endfor %}</div>

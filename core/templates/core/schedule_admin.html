@@ -47,7 +47,8 @@
             {% for r in i.reminders %}<span class="pill post">✓ {{ r.get_kind_display }} — {{ r.created|date:"d/m/Y" }}</span> {% empty %}لم يصدر أي تذكير لهذه الدفعة بعد.{% endfor %}
           </p>
           {% if i.unpaid %}<details><summary>الأعضاء الذين لم يسددوا ({{ i.unpaid|length }})</summary>
-            <p>{% for m in i.unpaid %}{{ m.name }}{% if not forloop.last %}، {% endif %}{% endfor %}</p></details>{% endif %}
+            <p style="display:flex;flex-wrap:wrap;gap:6px 14px">{% for m in i.unpaid %}<span>{{ m.name }}{% wa_link m.phone i.wa_text as wa %}{% if wa %} <a class="wa" href="{{ wa }}" target="_blank" rel="noopener">واتساب</a>{% endif %}</span>{% endfor %}</p>
+            <p><a class="btn line sm" href="{% url 'export_csv' 'unpaid' %}?inst={{ i.inst.pk }}">⬇ Excel غير المسددين</a></p></details>{% endif %}
           {% if i.paid %}<details><summary>الأعضاء الذين سددوا ({{ i.paid|length }})</summary>
             <p>{% for m in i.paid %}{{ m.name }}{% if not forloop.last %}، {% endif %}{% endfor %}</p></details>{% endif %}
         </div>

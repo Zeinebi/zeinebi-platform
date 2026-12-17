@@ -13,3 +13,5 @@ core/seed_data/private.py
 .env
 cron_token.txt
 CRON_URL.txt
+backups/
+media/

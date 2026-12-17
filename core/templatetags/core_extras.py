@@ -52,3 +52,28 @@ def icon(name, cls=""):
     from django.utils.safestring import mark_safe
     return mark_safe(f'<svg class="{cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" '
                      f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{_ICONS[name]}</svg>')
+
+
+@register.simple_tag
+def static_logo():
+    from django.templatetags.static import static
+    return static("core/logo.webp")
+
+
+@register.filter
+def wa_phone(phone):
+    """Mauritanian number -> international digits for wa.me ('' if unusable)."""
+    digits = "".join(ch for ch in str(phone or "") if ch.isdigit())
+    if digits.startswith("00"):
+        digits = digits[2:]
+    if len(digits) == 8:
+        digits = "222" + digits
+    return digits if len(digits) >= 11 else ""
+
+
+@register.simple_tag
+def wa_link(phone, text):
+    """Link that opens WhatsApp with a ready message; the officer sends it himself."""
+    from urllib.parse import quote
+    num = wa_phone(phone)
+    return f"https://wa.me/{num}?text={quote(str(text))}" if num else ""

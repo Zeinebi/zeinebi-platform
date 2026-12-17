@@ -73,3 +73,20 @@ class AccountForm(forms.Form):
         if self.user is None and User.objects.filter(username__iexact=name).exists():
             raise forms.ValidationError("اسم المستخدم مستعمل.")
         return name
+
+
+class PasswordRequestForm(forms.Form):
+    username = forms.CharField(label="اسم المستخدم (إن كنت تتذكره)", max_length=150, required=False,
+                               widget=forms.TextInput(attrs={"dir": "ltr", "autocomplete": "username"}))
+    name = forms.CharField(label="الاسم الكامل", max_length=150)
+    phone = forms.CharField(label="الهاتف", max_length=30,
+                            widget=forms.TextInput(attrs={"dir": "ltr", "inputmode": "tel"}))
+    note = forms.CharField(label="ملاحظة (اختيارية)", max_length=300, required=False,
+                           widget=forms.Textarea(attrs={"rows": 3}))
+    website = forms.CharField(required=False, widget=forms.HiddenInput)  # bots fill it
+
+    def clean(self):
+        d = super().clean()
+        if d.get("website"):
+            raise forms.ValidationError("طلب غير صالح.")
+        return d

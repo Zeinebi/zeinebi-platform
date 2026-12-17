@@ -11,7 +11,7 @@ from django.conf import settings
 from django.contrib.auth.models import Group, User
 from django.core.management.base import BaseCommand
 
-from core.models import Member
+from core.models import AccountFlag, Member
 from core.roles import MEMBER
 
 from core.seed_data import BUREAU  # noqa: E402  (private.py if present, else sample)
@@ -44,6 +44,7 @@ class Command(BaseCommand):
             u = User.objects.create_user(username=username, password=pw, first_name=first,
                                          last_name=last, is_staff=staff)
             u.groups.add(Group.objects.get(name=role))
+            AccountFlag.require_change(u)
             if role != MEMBER:
                 u.groups.add(Group.objects.get(name=MEMBER))
             m = members.get(norm(name))

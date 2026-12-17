@@ -516,3 +516,189 @@ class CronEndpointTests(TestCase):
             self.assertEqual(r.status_code, 200)
             self.assertTrue(r.content.startswith(b"OK"))
             self.assertTrue(SubscriptionYear.objects.exists())  # the job ran
+
+
+# ---------------------------------------------------------------------------
+# Platform improvements (December 2026)
+# ---------------------------------------------------------------------------
+import tempfile as _tempfile
+from pathlib import Path as _Path
+
+from django.test import override_settings
+
+from .models import AccountFlag, AuditLog, Message
+
+
+class ImprovementsTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed", "--reset", "--no-file", stdout=io.StringIO())
+        cls.member_user = User.objects.get(username="member")
+        cls.m = cls.member_user.member
+        cls.fin = User.objects.get(username="finance")
+
+    def login(self, u):
+        self.client.force_login(u if isinstance(u, User) else User.objects.get(username=u))
+
+    # 1. temporary password must be changed
+    def test_forced_password_change(self):
+        AccountFlag.require_change(self.member_user)
+        self.login(self.member_user)
+        r = self.client.get(reverse("my_space"))
+        self.assertRedirects(r, reverse("password_change"))
+        self.assertEqual(self.client.get(reverse("password_change")).status_code, 200)
+        r = self.client.post(reverse("password_change"), {"old_password": "x", "new_password1": "Zeinebi-2027!",
+                                                           "new_password2": "Zeinebi-2027!"})
+        self.member_user.set_password("x"); self.member_user.save()
+        self.login(self.member_user)
+        r = self.client.post(reverse("password_change"), {"old_password": "x", "new_password1": "Zeinebi-2027!",
+                                                           "new_password2": "Zeinebi-2027!"})
+        self.assertEqual(r.status_code, 302)
+        self.assertFalse(AccountFlag.objects.get(user=self.member_user).must_change_password)
+        self.assertEqual(self.client.get(reverse("my_space")).status_code, 200)
+
+    def test_new_accounts_are_flagged(self):
+        with _tempfile.TemporaryDirectory() as d, override_settings(BASE_DIR=_Path(d)):
+            call_command("create_member_accounts", stdout=io.StringIO())
+        made = User.objects.filter(member__isnull=False).exclude(pk=self.member_user.pk)
+        self.assertTrue(made.exists())
+        self.assertTrue(all(u.flags.must_change_password for u in made))
+
+    # 2. payments are cancelled, never deleted
+    def test_payment_cancel_keeps_record(self):
+        p = Payment.objects.create(member=self.m, year=2026, installments=1)
+        paid_before = self.m.year_paid(2026)
+        self.login(self.fin)
+        url = reverse("manage", args=["payments"])
+        self.client.post(url, {"id": p.pk, "action": "delete"})
+        self.assertTrue(Payment.all_objects.filter(pk=p.pk, cancelled=False).exists())  # delete refused
+        self.client.post(url, {"id": p.pk, "action": "cancel", "reason": ""})
+        self.assertFalse(Payment.all_objects.get(pk=p.pk).cancelled)  # reason required
+        self.client.post(url, {"id": p.pk, "action": "cancel", "reason": "مسجلة مرتين"})
+        p = Payment.all_objects.get(pk=p.pk)
+        self.assertTrue(p.cancelled)
+        self.assertEqual(p.cancelled_by, self.fin)
+        self.assertEqual(self.m.year_paid(2026), paid_before - p.amount)
+        self.assertIn("مسجلة مرتين", self.client.get(url).content.decode())
+        # 3. logged
+        self.assertTrue(AuditLog.objects.filter(action="إلغاء دفعة", user=self.fin).exists())
+        self.login(self.member_user)
+        html = self.client.get(reverse("my_space")).content.decode()
+        self.assertIn("ملغاة", html)
+
+    def test_audit_page_admin_only(self):
+        self.login(self.fin)
+        self.client.post(reverse("finance_admin"), {"member": self.m.pk, "year": 2026, "installments": 1,
+                                                   "date": "2026-12-01"})
+        self.assertTrue(AuditLog.objects.filter(action="تسجيل دفعة").exists())
+        self.assertEqual(self.client.get(reverse("audit")).status_code, 403)
+        self.login("admin")
+        html = self.client.get(reverse("audit")).content.decode()
+        self.assertIn("تسجيل دفعة", html)
+
+    # 4. backup
+    def test_weekly_backup(self):
+        import datetime
+        from django.db import connection
+        from .backup import backup_db
+        with _tempfile.TemporaryDirectory() as d, override_settings(BACKUP_DIR=_Path(d) / "b"):
+            if connection.vendor != "sqlite" or ":memory:" in str(connection.settings_dict["NAME"]) \
+                    or "mode=memory" in str(connection.settings_dict["NAME"]):
+                self.skipTest("in-memory test database")
+            first = backup_db(today=datetime.date(2027, 1, 1))
+            self.assertTrue(first and first.exists())
+            self.assertIsNone(backup_db(today=datetime.date(2027, 1, 3)))  # less than a week
+            self.assertIsNotNone(backup_db(today=datetime.date(2027, 1, 8)))
+
+    # 5. receipts
+    def test_receipt_access(self):
+        p = Payment.objects.filter(member=self.m).first() or Payment.objects.create(member=self.m, year=2026, installments=1)
+        url = reverse("receipt", args=[p.pk])
+        self.login(self.member_user)
+        r = self.client.get(url)
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.content.startswith(b"%PDF"))
+        other = Payment.objects.exclude(member=self.m).first()
+        self.assertEqual(self.client.get(reverse("receipt", args=[other.pk])).status_code, 403)
+        self.login(self.fin)
+        self.assertEqual(self.client.get(reverse("receipt", args=[other.pk])).status_code, 200)
+
+    # 6. member summary on the dashboard
+    def test_member_dashboard_summary(self):
+        self.login(self.member_user)
+        html = self.client.get(reverse("dashboard")).content.decode()
+        self.assertTrue("عليك الآن" in html or "لا شيء مستحق عليك" in html)
+        self.assertIn("آخر إعلان", html)
+
+    # 7. password request
+    def test_password_request(self):
+        r = self.client.post(reverse("password_request"), {"username": "member", "name": "عضو", "phone": "22000000"})
+        self.assertRedirects(r, reverse("login"))
+        msg = Message.objects.get(kind=Message.RESET)
+        self.assertIn("[member]", msg.body)
+        self.login("media")
+        self.assertNotIn("طلب كلمة مرور جديدة", self.client.get(reverse("inbox")).content.decode())
+        self.login("admin")
+        self.assertIn("طلب كلمة مرور جديدة", self.client.get(reverse("inbox")).content.decode())
+        # a reset by the director closes the request
+        self.client.post(reverse("accounts_admin"), {"id": self.member_user.pk, "action": "reset"})
+        msg.refresh_from_db()
+        self.assertTrue(msg.handled)
+        self.assertTrue(AccountFlag.objects.get(user=self.member_user).must_change_password)
+
+    # 9-10. stats and annual report
+    def test_stats_and_report(self):
+        self.login("admin")
+        self.assertEqual(self.client.get(reverse("stats")).status_code, 200)
+        html = self.client.get(reverse("annual_report", args=[2026])).content.decode()
+        self.assertIn("التقرير المالي لسنة 2026", html)
+        self.login(self.member_user)
+        self.assertEqual(self.client.get(reverse("annual_report", args=[2026])).status_code, 403)
+
+    # 11. whatsapp
+    def test_whatsapp_links(self):
+        from .templatetags.core_extras import wa_link, wa_phone
+        self.assertEqual(wa_phone("22 33 44 55"), "22222334455")
+        self.assertEqual(wa_phone("00222 22334455"), "22222334455")
+        self.assertEqual(wa_phone(""), "")
+        self.assertTrue(wa_link("22334455", "سلام").startswith("https://wa.me/22222334455?text="))
+
+    # 12. archive
+    def test_news_archive(self):
+        import datetime
+        from django.utils import timezone
+        old = News.objects.create(title="خبر قديم جداً", body="x", is_public=True,
+                                  created=timezone.now() - datetime.timedelta(days=500))
+        self.assertNotIn(old.title, self.client.get(reverse("news")).content.decode())
+        self.assertIn(old.title, self.client.get(reverse("news") + "?archive=1").content.decode())
+
+    # 13. pictures
+    def test_achievement_picture_is_resized(self):
+        from io import BytesIO
+        from PIL import Image
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from .models import Achievement
+        buf = BytesIO()
+        Image.new("RGB", (3000, 2000), (200, 30, 30)).save(buf, "PNG")
+        with _tempfile.TemporaryDirectory() as d, override_settings(MEDIA_ROOT=d):
+            self.login("media")
+            r = self.client.post(reverse("manage", args=["achievements"]), {
+                "year": "2026", "text": "إنجاز بصورة", "text_fr": "", "order": 1,
+                "image": SimpleUploadedFile("photo.png", buf.getvalue(), content_type="image/png")})
+            self.assertEqual(r.status_code, 302)
+            a = Achievement.objects.get(text="إنجاز بصورة")
+            self.assertTrue(a.image.name.endswith(".jpg"))
+            with Image.open(a.image.path) as im:
+                self.assertLessEqual(max(im.size), 1600)
+            self.assertIn(a.image.url, self.client.get(reverse("achievements")).content.decode())
+
+    # 14. SEO
+    def test_seo(self):
+        html = self.client.get(reverse("home")).content.decode()
+        self.assertIn('property="og:image"', html)
+        self.assertIn('name="description"', html)
+        self.assertNotIn('name="robots"', html)
+        self.assertIn("Disallow: /manage/", self.client.get("/robots.txt").content.decode())
+        self.assertIn("<urlset", self.client.get("/sitemap.xml").content.decode())
+        self.login(self.member_user)
+        self.assertIn('content="noindex"', self.client.get(reverse("dashboard")).content.decode())

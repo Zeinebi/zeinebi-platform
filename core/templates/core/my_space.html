@@ -25,9 +25,10 @@
         <td>{% if s.arrears %}<span class="pill no">متأخر {{ s.arrears|money }}</span>{% else %}<span class="pill ok">مسدَّد</span>{% endif %}</td></tr>{% endfor %}</tbody>
     </table></div>
     <h2 style="margin-top:24px">سجل دفعاتي</h2><div class="tablebox"><table>
-      <thead><tr><th>التاريخ</th><th>السنة</th><th class="num">الدفعات</th><th class="num">المبلغ</th></tr></thead>
-      <tbody>{% for p in payments %}<tr><td>{{ p.date|date:"d/m/Y" }}</td><td>{{ p.year }}</td><td class="num">{{ p.installments|num }}</td><td class="num">{{ p.amount|money }}</td></tr>
-      {% empty %}<tr><td colspan="4">لا توجد دفعات مسجّلة.</td></tr>{% endfor %}</tbody></table></div>
+      <thead><tr><th>التاريخ</th><th>السنة</th><th class="num">الدفعات</th><th class="num">المبلغ</th><th>الإيصال</th></tr></thead>
+      <tbody>{% for p in payments %}<tr{% if p.cancelled %} class="cancelled"{% endif %}><td>{{ p.date|date:"d/m/Y" }}</td><td>{{ p.year }}</td><td class="num">{{ p.installments|num }}</td><td class="num">{{ p.amount|money }}</td>
+        <td>{% if p.cancelled %}<span class="pill no" title="{{ p.cancel_reason }}">ملغاة</span>{% else %}<a class="btn line sm" href="{% url 'receipt' p.pk %}" target="_blank">⬇ {{ p.receipt_no }}</a>{% endif %}</td></tr>
+      {% empty %}<tr><td colspan="5">لا توجد دفعات مسجّلة.</td></tr>{% endfor %}</tbody></table></div>
     {% if donations %}<h2 style="margin-top:24px">تبرعاتي</h2><div class="tablebox"><table><tbody>{% for d in donations %}<tr><td>{{ d.campaign }}</td><td>{{ d.date|date:"Y" }}</td><td class="num">{{ d.amount|money }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
     </div>
     <div><h2>إعلانات داخلية</h2><div class="grid">{% for n in internal_news %}

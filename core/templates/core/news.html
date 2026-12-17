@@ -1,7 +1,7 @@
 {% extends "core/base.html" %}{% load core_extras %}
 {% block title %}الأخبار — {% endblock %}
 {% block content %}<section><div class="wrap">
-  <div class="eyebrow">الأخبار والإعلانات</div><h1 class="page">جديد المكتب</h1>
+  <div class="eyebrow">الأخبار والإعلانات</div><h1 class="page">{% if archive %}أرشيف الأخبار{% else %}جديد المكتب{% endif %}</h1>
   {% if user.is_authenticated %}<p class="lead">الإعلانات ذات الإطار البني داخلية، يراها الأعضاء فقط.</p>{% endif %}
   <div class="grid">{% for n in items %}
     <article class="card news-item {% if not n.is_public %}internal{% endif %}">
@@ -9,4 +9,6 @@
       <h3>{{ n.title }}</h3><p>{{ n.body|linebreaksbr }}</p>{% if n.my_due %}<p><span class="pill no">المستحق عليك: {{ n.my_due|money }} أوقية</span></p>{% endif %}</article>
   {% empty %}<p>لا توجد أخبار بعد.</p>{% endfor %}</div>
   {% include "core/_pagination.html" %}
+  <p style="margin-top:18px">{% if archive %}<a class="btn line sm" href="{% url 'news' %}">→ آخر الأخبار</a>
+  {% elif n_archived %}<a class="btn line sm" href="?archive=1">الأرشيف ({{ n_archived }} خبراً أقدم من سنة)</a>{% endif %}</p>
 </div></section>{% endblock %}

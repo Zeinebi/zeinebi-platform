@@ -106,7 +106,7 @@ STATE_LABELS = {"paid": ("مسدَّدة", "ok"), "open": ("مستحقة", "mid"
 
 
 def _units_annotation(year):
-    return Coalesce(Sum("payments__installments", filter=Q(payments__year=year)),
+    return Coalesce(Sum("payments__installments", filter=Q(payments__year=year, payments__cancelled=False)),
                     Value(Decimal(0)), output_field=DecimalField(max_digits=6, decimal_places=1))
 
 

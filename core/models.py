@@ -62,6 +62,12 @@ class Member(models.Model):
         return max(self.year_due(year) - self.year_paid(year), 0)
 
 
+class ActivePaymentManager(models.Manager):
+    """Default manager: cancelled payments are kept in the database but never counted."""
+    def get_queryset(self):
+        return super().get_queryset().filter(cancelled=False)
+
+
 class Payment(models.Model):
     member = models.ForeignKey(Member, on_delete=models.CASCADE, related_name="payments", verbose_name="العضو")
     year = models.PositiveIntegerField("السنة", default=timezone.localdate().year)
@@ -73,8 +79,18 @@ class Payment(models.Model):
     note = models.CharField("ملاحظة", max_length=200, blank=True)
     recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
                                     on_delete=models.SET_NULL, editable=False, verbose_name="سجّلها")
+    # a financial record is never deleted: a wrong entry is cancelled, with its reason
+    cancelled = models.BooleanField("ملغاة", default=False, editable=False)
+    cancel_reason = models.CharField("سبب الإلغاء", max_length=200, blank=True, editable=False)
+    cancelled_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                                     editable=False, related_name="+", verbose_name="ألغاها")
+    cancelled_at = models.DateTimeField("تاريخ الإلغاء", null=True, blank=True, editable=False)
+
+    objects = ActivePaymentManager()
+    all_objects = models.Manager()
 
     class Meta:
+        base_manager_name = "all_objects"
         verbose_name = "دفعة اشتراك"
         verbose_name_plural = "دفعات الاشتراكات"
         ordering = ["-date", "-id"]
@@ -92,6 +108,15 @@ class Payment(models.Model):
 
     def __str__(self):
         return f"{self.member} — {self.year} — {self.amount}"
+
+    @property
+    def receipt_no(self):
+        return f"R-{self.date.year}-{self.pk:05d}"
+
+    def cancel(self, user, reason):
+        self.cancelled, self.cancel_reason = True, reason[:200]
+        self.cancelled_by, self.cancelled_at = user, timezone.now()
+        self.save(update_fields=["cancelled", "cancel_reason", "cancelled_by", "cancelled_at"])
 
 
 class Donation(models.Model):
@@ -137,6 +162,8 @@ class Achievement(models.Model):
     text = models.TextField("النص بالعربية")
     text_fr = models.TextField("النص بالفرنسية", blank=True)
     order = models.PositiveIntegerField("الترتيب", default=0)
+    image = models.ImageField("صورة", upload_to="achievements/", blank=True,
+                              help_text="اختيارية. تُصغَّر تلقائياً عند الحفظ.")
 
     class Meta:
         verbose_name = "إنجاز"
@@ -167,8 +194,8 @@ class News(models.Model):
 
 
 class Message(models.Model):
-    JOIN, CONTACT = "join", "contact"
-    KIND_CHOICES = [(JOIN, "طلب انضمام"), (CONTACT, "رسالة")]
+    JOIN, CONTACT, RESET = "join", "contact", "reset"
+    KIND_CHOICES = [(JOIN, "طلب انضمام"), (CONTACT, "رسالة"), (RESET, "طلب كلمة مرور جديدة")]
     kind = models.CharField("النوع", max_length=10, choices=KIND_CHOICES, default=CONTACT)
     name = models.CharField("الاسم", max_length=150)
     phone = models.CharField("الهاتف", max_length=30, blank=True)
@@ -284,3 +311,43 @@ class Reminder(models.Model):
 
     def __str__(self):
         return f"{self.get_kind_display()} — {self.installment}"
+
+
+# ---------------------------------------------------------------------------
+# Accounts and activity log
+# ---------------------------------------------------------------------------
+class AccountFlag(models.Model):
+    """Per-account flags: a temporary password must be changed at the first login."""
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="flags")
+    must_change_password = models.BooleanField("يجب تغيير كلمة المرور", default=True)
+
+    class Meta:
+        verbose_name = "إعدادات حساب"
+        verbose_name_plural = "إعدادات الحسابات"
+
+    @classmethod
+    def require_change(cls, user, value=True):
+        cls.objects.update_or_create(user=user, defaults={"must_change_password": value})
+
+
+class AuditLog(models.Model):
+    """Who did what on the platform (bureau actions only; never passwords)."""
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
+                             verbose_name="المستخدم")
+    action = models.CharField("العملية", max_length=60)
+    target = models.CharField("العنصر", max_length=200, blank=True)
+    details = models.TextField("التفاصيل", blank=True)
+    created = models.DateTimeField("التاريخ", default=timezone.now, db_index=True)
+
+    class Meta:
+        verbose_name = "عملية"
+        verbose_name_plural = "سجل النشاط"
+        ordering = ["-created", "-id"]
+
+    def __str__(self):
+        return f"{self.created:%Y-%m-%d} {self.user} {self.action} {self.target}"
+
+    @classmethod
+    def log(cls, user, action, target="", details=""):
+        u = user if getattr(user, "is_authenticated", False) else None
+        return cls.objects.create(user=u, action=action, target=str(target)[:200], details=details)

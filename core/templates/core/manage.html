@@ -29,7 +29,7 @@
     <div>
       <div class="card">
         <h3>{% if editing %}تعديل{% else %}إضافة{% endif %}</h3>
-        <form class="f" method="post" action="{% url 'manage' res %}">{% csrf_token %}
+        <form class="f" method="post" action="{% url 'manage' res %}" enctype="multipart/form-data">{% csrf_token %}
           {% if editing %}<input type="hidden" name="id" value="{{ editing.pk }}">{% endif %}
           {{ form.as_p }}
           <div class="form-btns">
@@ -37,7 +37,12 @@
             {% if editing %}<a class="btn line" href="{% url 'manage' res %}">إلغاء</a>{% endif %}
           </div>
         </form>
-        {% if editing %}<form method="post" action="{% url 'manage' res %}" class="reset-form" onsubmit="return confirm('حذف هذا العنصر نهائياً؟')">{% csrf_token %}
+        {% if editing and cfg.cancel_only %}<form method="post" action="{% url 'manage' res %}" class="reset-form f" onsubmit="return confirm('إلغاء هذه الدفعة؟ تبقى في السجل ولا تُحتسب.')">{% csrf_token %}
+          <input type="hidden" name="id" value="{{ editing.pk }}"><input type="hidden" name="action" value="cancel">
+          <p><label for="id_reason">سبب الإلغاء</label><input id="id_reason" name="reason" required maxlength="200" placeholder="مثال: دفعة مسجّلة مرتين"></p>
+          <button class="btn line sm danger">إلغاء الدفعة</button>
+        </form>
+        {% elif editing %}<form method="post" action="{% url 'manage' res %}" class="reset-form" onsubmit="return confirm('حذف هذا العنصر نهائياً؟')">{% csrf_token %}
           <input type="hidden" name="id" value="{{ editing.pk }}"><input type="hidden" name="action" value="delete">
           <button class="btn line sm danger">🗑 حذف</button>
         </form>{% endif %}

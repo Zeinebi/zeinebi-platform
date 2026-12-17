@@ -14,7 +14,7 @@ from django.contrib.auth.models import Group, User
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
-from core.models import Member
+from core.models import AccountFlag, Member
 from core.roles import MEMBER
 from core.usernames import username_for
 
@@ -40,6 +40,7 @@ class Command(BaseCommand):
                 u = User.objects.create_user(username=username, password=pw,
                                              first_name=first[:150], last_name=last[:150])
                 u.groups.add(group)
+                AccountFlag.require_change(u)
                 m.user = u
                 m.save(update_fields=["user"])
                 rows.append(f"| {m.id} | {m.name} | {m.phone or '—'} | `{username}` | `{pw}` |")

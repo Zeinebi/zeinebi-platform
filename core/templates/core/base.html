@@ -4,10 +4,21 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}{% endblock %}شباب أهل بلات الزينبيون</title>
+<meta name="description" content="{% block description %}مكتب شباب أهل بلات الزينبيون — منظمة بلات للتكافل الاجتماعي والتنمية: أنشطة شبابية، مسابقات رمضانية، دعم التعليم وتكريم المتفوقين.{% endblock %}">
+{% if user.is_authenticated or request.resolver_match.url_name in "dashboard my_space finance_admin manage members_admin accounts_admin schedule_admin audit stats inbox annual_report password_change password_request" %}<meta name="robots" content="noindex">{% endif %}
+<link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ar_AR">
+<meta property="og:site_name" content="شباب أهل بلات الزينبيون">
+<meta property="og:title" content="{% block og_title %}مكتب شباب أهل بلات الزينبيون{% endblock %}">
+<meta property="og:description" content="{% block og_description %}جيل شبابي واعٍ ومسؤول، يخدم مجتمعه ووطنه.{% endblock %}">
+<meta property="og:url" content="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}">
+<meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'core/og.jpg' %}">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="{% static 'core/logo.webp' %}" type="image/webp">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{% static 'core/style.css' %}?v=27">
+<link rel="stylesheet" href="{% static 'core/style.css' %}?v=28">
 </head>
 <body>
 {% with u=request.resolver_match.url_name %}

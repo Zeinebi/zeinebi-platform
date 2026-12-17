@@ -1,4 +1,5 @@
 import csv
+import datetime
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -13,8 +14,8 @@ from django.utils import timezone
 
 from . import roles
 from .forms import AccountForm, MemberForm, ContactForm, PaymentForm, ProfileForm
-from .models import (INSTALLMENTS_PER_YEAR, Achievement, Donation, Installment, LedgerEntry, Member, Message,
-                     News, Payment, Reminder, SubscriptionYear)
+from .models import (INSTALLMENTS_PER_YEAR, AccountFlag, Achievement, AuditLog, Donation, Installment,
+                     LedgerEntry, Member, Message, News, Payment, Reminder, SubscriptionYear)
 from .roles import role_required
 from . import subscriptions as subs
 
@@ -32,7 +33,7 @@ def _ledger():
     for k in rows:
         top = max([r.amount for r in rows[k]] or [1])
         for r in rows[k]:
-            r.pct = round(r.amount * 100 / top, 1)
+            r.pct = round(r.amount * 100 / top)  # integer: the Arabic locale prints 73,3 (invalid CSS)
     return rows["in"], rows["out"], tin, tout
 
 
@@ -98,9 +99,14 @@ def finance(request):
 def news(request):
     if request.user.is_authenticated:
         subs.maybe_run_reminders()
-    pg = paginate(request, _visible_news(request.user).select_related("reminder__installment__plan"), 6)
+    archive = request.GET.get("archive") == "1"
+    cutoff = timezone.now() - datetime.timedelta(days=365)
+    qs = _visible_news(request.user).select_related("reminder__installment__plan")
+    n_archived = qs.filter(created__lt=cutoff).count()
+    qs = qs.filter(created__lt=cutoff) if archive else qs.filter(created__gte=cutoff)
+    pg = paginate(request, qs, 6)
     subs.attach_my_due(pg["page"], getattr(request.user, "member", None) if request.user.is_authenticated else None)
-    return render(request, "core/news.html", {"items": pg["page"], **pg})
+    return render(request, "core/news.html", {"items": pg["page"], "archive": archive, "n_archived": n_archived, **pg})
 
 
 def contact(request):
@@ -119,8 +125,24 @@ def dashboard(request):
     u = request.user
     subs.maybe_run_reminders()
     ctx = {}
+    m = getattr(u, "member", None)
+    if m is not None:
+        today = timezone.localdate()
+        to_pay = []
+        for plan in SubscriptionYear.objects.filter(year__lte=today.year).order_by("year"):
+            to_pay += [r for r in subs.member_installments(m, plan, today) if r["state"] in ("open", "late")]
+        ctx["to_pay"] = to_pay
+        ctx["to_pay_total"] = sum(r["remaining"] for r in to_pay)
+        news_qs = _visible_news(u).filter(is_public=False).select_related("reminder__installment__plan")
+        last = list(news_qs[:1])
+        subs.attach_my_due(last, m)
+        ctx["last_news"] = last[0] if last else None
+        ctx["last_payment"] = m.payments.order_by("-date", "-id").first()
     if roles.has_role(u, roles.ADMIN) or roles.has_role(u, roles.MEDIA):
-        ctx["unhandled"] = Message.objects.filter(handled=False).count()
+        unhandled = Message.objects.filter(handled=False)
+        if not roles.has_role(u, roles.ADMIN):
+            unhandled = unhandled.exclude(kind=Message.RESET)
+        ctx["unhandled"] = unhandled.count()
     if roles.has_role(u, roles.ADMIN):
         ctx["n_users"] = User.objects.filter(is_active=True).count()
         ctx["n_members"] = Member.objects.count()
@@ -159,7 +181,7 @@ def my_space(request):
                     .select_related("reminder__installment__plan")[:5])
     subs.attach_my_due(internal, m)
     return render(request, "core/my_space.html", {
-        "m": m, "form": form, "summary": summary, "payments": m.payments.all(),
+        "m": m, "form": form, "summary": summary, "payments": Payment.all_objects.filter(member=m).select_related("recorded_by"),
         "donations": m.donations.all(), "schedule": schedule,
         "internal_news": internal,
         "total_arrears": sum(s["arrears"] for s in summary),
@@ -177,7 +199,8 @@ def _subs_rows(year):
     for m in Member.objects.filter(active=True):
         paid, due = m.year_paid(year), m.year_due(year)
         rows.append({"m": m, "inst": m.year_installments(year), "paid": paid, "due": due,
-                     "arrears": max(due - paid, 0), "n_inst": n_inst})
+                     "arrears": max(due - paid, 0), "n_inst": n_inst,
+                     "arrears_s": f"{max(due - paid, 0):,}".replace(",", " ")})
     rows.sort(key=lambda r: (-r["arrears"], r["m"].name))
     return rows
 
@@ -193,6 +216,7 @@ def finance_admin(request):
         p = form.save(commit=False)
         p.recorded_by = request.user
         p.save()
+        AuditLog.log(request.user, "تسجيل دفعة", p.member, f"{p.receipt_no} — {p.year} — {p.installments.normalize()} دفعة — {p.amount}")
         messages.success(request, f"سُجّلت دفعة {p.member} بمبلغ {p.amount:,}".replace(",", " "))
         return redirect(f"{request.path}?year={p.year}")
     rows = _subs_rows(year)
@@ -205,7 +229,7 @@ def finance_admin(request):
     pg = paginate(request, shown, 15)
     return render(request, "core/finance_admin.html", {
         **pg, "n_shown": len(shown),
-        "year": year, "years": years, "rows": pg["page"], "form": form, "can_edit": can_edit, "q": q, "status": status,
+        "year": year, "year_s": str(year), "years": years, "rows": pg["page"], "form": form, "can_edit": can_edit, "q": q, "status": status,
         "tot_paid": sum(r["paid"] for r in rows), "tot_arrears": sum(r["arrears"] for r in rows),
         "n_late": sum(1 for r in rows if r["arrears"] > 0), "n_all": len(rows),
         "tin": tin, "tout": tout, "balance": tin - tout,
@@ -239,7 +263,9 @@ def members_admin(request):
         editing = Member.objects.filter(pk=request.POST.get("id")).first() if request.POST.get("id") else None
         form = MemberForm(request.POST, instance=editing)
         if form.is_valid():
+            changed = ", ".join(form.changed_data)
             m = form.save()
+            AuditLog.log(request.user, "تعديل عضو" if editing else "إضافة عضو", m.name, changed)
             messages.success(request, f"{'عُدّل' if editing else 'أُضيف'} العضو {m.name}.")
             return redirect("members_admin")
     else:
@@ -287,6 +313,9 @@ def accounts_admin(request):
             pw = temp_password()
             editing.set_password(pw)
             editing.save(update_fields=["password"])
+            AccountFlag.require_change(editing)
+            AuditLog.log(request.user, "كلمة مرور مؤقتة جديدة", editing.username)
+            Message.objects.filter(kind=Message.RESET, handled=False, body__contains=f"[{editing.username}]").update(handled=True)
             request.session["new_account"] = {"username": editing.username, "password": pw, "new": False}
             return redirect(f"{request.path}?edit={editing.pk}")
         form = AccountForm(request.POST, user=editing)
@@ -301,6 +330,7 @@ def accounts_admin(request):
             if editing is None:
                 pw = temp_password()
                 u = User.objects.create_user(username=d["username"], password=pw)
+                AccountFlag.require_change(u)
             else:
                 u = editing
             u.first_name, u.last_name = first, last
@@ -315,6 +345,9 @@ def accounts_admin(request):
             if d["member"]:
                 d["member"].user = u
                 d["member"].save(update_fields=["user"])
+            AuditLog.log(request.user, "إنشاء حساب" if pw else "تعديل حساب", u.username,
+                         f"الدور: {d['role']}، مفعّل: {'نعم' if d['is_active'] else 'لا'}"
+                         + (f"، العضو: {d['member']}" if d["member"] else ""))
             if pw:
                 request.session["new_account"] = {"username": u.username, "password": pw, "new": True}
                 return redirect(f"{request.path}?edit={u.pk}")
@@ -364,6 +397,14 @@ def export_csv(request, what):
         w.writerow(["النوع", "البند", "المبلغ", "التاريخ"])
         for e in LedgerEntry.objects.all():
             w.writerow([e.get_kind_display(), e.label, e.amount, e.date])
+    elif what == "unpaid":
+        inst = Installment.objects.select_related("plan").filter(pk=request.GET.get("inst")).first()
+        if inst is None:
+            return HttpResponse(status=404)
+        w.writerow(["الاسم", "الهاتف", "الفئة", "الدفعة", "المبلغ", "نهاية فترة التسديد"])
+        for m in subs.members_by_status(inst)[1]:
+            w.writerow([m.name, m.phone, m.category, f"{inst.ordinal} {inst.plan.year}", inst.amount_for(m),
+                        inst.end_date.strftime("%d/%m/%Y")])
     elif what == "donations":
         w.writerow(["المتبرع", "المبلغ", "الحملة", "التاريخ"])
         for d in Donation.objects.all():
@@ -378,17 +419,55 @@ def inbox(request):
     if request.method == "POST":
         Message.objects.filter(pk=request.POST.get("id")).update(handled=True)
         return redirect("inbox")
-    pg = paginate(request, Message.objects.all(), 10)
+    qs = Message.objects.all()
+    if not roles.has_role(request.user, roles.ADMIN):
+        qs = qs.exclude(kind=Message.RESET)
+    pg = paginate(request, qs, 10)
     return render(request, "core/inbox.html", {"items": pg["page"], **pg})
 
 
 @role_required(roles.ADMIN)
 def stats(request):
-    by_year = Payment.objects.values("year").annotate(total=Sum("amount"), n=Count("member", distinct=True)).order_by("year")
+    from django.db.models.functions import TruncMonth
+    today = timezone.localdate()
+    n_active = Member.objects.filter(active=True).count()
+    by_year = list(Payment.objects.values("year").annotate(total=Sum("amount"), n=Count("member", distinct=True)).order_by("year"))
+    for r in by_year:
+        r["rate"] = round(r["n"] * 100 / n_active) if n_active else 0
     by_cat = Member.objects.values("category").annotate(n=Count("id")).order_by("category")
-    return render(request, "core/stats.html", {"by_year": by_year, "by_cat": by_cat,
-                                               "n_members": Member.objects.count(),
-                                               "n_accounts": Member.objects.exclude(user=None).count()})
+    # payment rate per installment (current and previous schedules)
+    inst_rows = []
+    for plan in SubscriptionYear.objects.filter(year__lte=today.year).order_by("-year")[:2]:
+        for inst in plan.installments.all():
+            if inst.start_date > today:
+                continue
+            paid, unpaid = subs.members_by_status(inst)
+            total = len(paid) + len(unpaid)
+            inst_rows.append({"inst": inst, "paid": len(paid), "total": total,
+                              "rate": round(len(paid) * 100 / total) if total else 0})
+    # money in and out per month, last 12 months
+    start = (today.replace(day=1) - datetime.timedelta(days=334)).replace(day=1)
+    months = {}
+    for row in Payment.objects.filter(date__gte=start).annotate(m=TruncMonth("date")).values("m").annotate(s=Sum("amount")):
+        months.setdefault(row["m"], {"subs": 0, "in": 0, "out": 0})["subs"] = row["s"]
+    for row in Donation.objects.filter(date__gte=start).annotate(m=TruncMonth("date")).values("m").annotate(s=Sum("amount")):
+        months.setdefault(row["m"], {"subs": 0, "in": 0, "out": 0})["in"] += row["s"]
+    for row in LedgerEntry.objects.filter(date__gte=start).annotate(m=TruncMonth("date")).values("m", "kind").annotate(s=Sum("amount")):
+        months.setdefault(row["m"], {"subs": 0, "in": 0, "out": 0})["in" if row["kind"] == "in" else "out"] += row["s"]
+    month_rows = []
+    d = start
+    while d <= today:
+        v = months.get(d, {"subs": 0, "in": 0, "out": 0})
+        month_rows.append({"m": d, "inc": v["subs"] + v["in"], "out": v["out"]})
+        d = (d + datetime.timedelta(days=32)).replace(day=1)
+    top = max([max(r["inc"], r["out"]) for r in month_rows] + [1])
+    for r in month_rows:
+        r["pi"], r["po"] = round(r["inc"] * 100 / top), round(r["out"] * 100 / top)
+    return render(request, "core/stats.html", {
+        "by_year": by_year, "by_cat": by_cat, "inst_rows": inst_rows, "month_rows": month_rows,
+        "n_members": Member.objects.count(), "n_active": n_active,
+        "n_accounts": Member.objects.exclude(user=None).count(),
+        "report_years": sorted(set(Payment.objects.values_list("year", flat=True)) | {today.year}, reverse=True)})
 
 
 # ---------------------------------------------------------------------------
@@ -411,6 +490,23 @@ def _sum(qs):
     return qs.aggregate(s=Sum("amount"))["s"] or 0
 
 
+def _shrink_image(field, max_side=1600):
+    """Resize an uploaded picture (keeps the disk quota small); converts it to JPEG."""
+    from io import BytesIO
+    from django.core.files.uploadedfile import InMemoryUploadedFile
+    f = getattr(field, "file", None)
+    if not field or not hasattr(f, "content_type"):  # nothing new uploaded
+        return
+    from PIL import Image, ImageOps
+    img = ImageOps.exif_transpose(Image.open(f)).convert("RGB")
+    img.thumbnail((max_side, max_side))
+    buf = BytesIO()
+    img.save(buf, "JPEG", quality=82, optimize=True)
+    name = field.name.rsplit(".", 1)[0].rsplit("/", 1)[-1] + ".jpg"
+    field.file = InMemoryUploadedFile(buf, "image", name, "image/jpeg", buf.tell(), None)
+    field.name = name
+
+
 RESOURCES = {
     "payments": dict(
         model=Payment, title="دفعات الاشتراكات", eyebrow="مسؤول المالية", role=roles.FINANCE,
@@ -419,13 +515,21 @@ RESOURCES = {
         search=["member__name", "note"],
         filters=[("year", "كل السنوات", lambda: [(str(y), str(y)) for y in
                   sorted(set(Payment.objects.values_list("year", flat=True)), reverse=True)])],
-        columns=[("العضو", lambda o: o.member.name, ""), ("السنة", lambda o: o.year, "num"),
+        queryset=lambda: Payment.all_objects.select_related("member", "recorded_by"),
+        cancel_only=True,
+        columns=[("الإيصال", lambda o: format_html('<a href="{}">{}</a>', reverse("receipt", args=[o.pk]), o.receipt_no), ""),
+                 ("العضو", lambda o: o.member.name, ""), ("السنة", lambda o: o.year, "num"),
                  ("الدفعات", lambda o: o.installments.normalize(), "num"), ("المبلغ", lambda o: _m(o.amount), "num"),
                  ("التاريخ", lambda o: o.date.strftime("%Y-%m-%d"), ""),
+                 ("الحالة", lambda o: format_html('<span class="pill no" title="{}">ملغاة</span>', o.cancel_reason)
+                  if o.cancelled else format_html('<span class="pill ok">{}</span>', "سارية"), ""),
                  ("سجّلها", lambda o: o.recorded_by.username if o.recorded_by else "—", "")],
-        kpis=lambda qs: [("عدد الدفعات", qs.count(), "in", ""), ("مجموع المبالغ", _m(_sum(qs)), "in", "أوقية قديمة")],
+        kpis=lambda qs: [("عدد الدفعات", qs.filter(cancelled=False).count(), "in", ""),
+                         ("مجموع المبالغ", _m(_sum(qs.filter(cancelled=False))), "in", "أوقية قديمة"),
+                         ("دفعات ملغاة", qs.filter(cancelled=True).count(), "out", "تبقى في السجل ولا تُحتسب")],
         before_save=lambda o, u: setattr(o, "recorded_by", o.recorded_by or u),
-        help="سجّل الدفعة بعد أن يسلّمك العضو المبلغ. يُحسب المبلغ تلقائياً من عدد الدفعات إذا تُرك فارغاً.",
+        help="سجّل الدفعة بعد أن يسلّمك العضو المبلغ. يُحسب المبلغ تلقائياً من عدد الدفعات إذا تُرك فارغاً. "
+             "لا تُحذف الدفعات: الدفعة الخاطئة تُلغى مع ذكر السبب وتبقى في السجل.",
     ),
     "donations": dict(
         model=Donation, title="التبرعات", eyebrow="مسؤول المالية", role=roles.FINANCE,
@@ -472,9 +576,11 @@ RESOURCES = {
     ),
     "achievements": dict(
         model=Achievement, title="المنجزات", eyebrow="مسؤول الإعلام", role=roles.MEDIA,
-        fields=["year", "text", "text_fr", "order"], search=["text", "text_fr"],
+        fields=["year", "text", "text_fr", "order", "image"], search=["text", "text_fr"],
+        before_save=lambda o, u: _shrink_image(o.image),
         filters=[("year", "كل السنوات", lambda: Achievement.YEAR_CHOICES)],
         columns=[("الإنجاز", lambda o: o.text[:110] + ("…" if len(o.text) > 110 else ""), ""),
+                 ("صورة", lambda o: "📷" if o.image else "—", ""),
                  ("السنة", lambda o: o.get_year_display(), ""), ("الترتيب", lambda o: o.order, "num")],
         kpis=lambda qs: [("كل المنجزات", qs.count(), "in", "")] +
                         [(lbl, qs.filter(year=v).count(), "bal", "") for v, lbl in Achievement.YEAR_CHOICES],
@@ -502,22 +608,37 @@ def manage(request, res):
     if request.method == "POST":
         if not can_edit:
             raise PermissionDenied
-        if request.POST.get("action") == "delete" and editing:
+        if request.POST.get("action") == "cancel" and editing and cfg.get("cancel_only"):
+            reason = request.POST.get("reason", "").strip()
+            if not reason:
+                messages.error(request, "اكتب سبب الإلغاء.")
+                return redirect(f"{reverse('manage', args=[res])}?edit={editing.pk}")
+            editing.cancel(request.user, reason)
+            AuditLog.log(request.user, "إلغاء دفعة", editing.member,
+                         f"{editing.receipt_no} — {editing.amount} — السبب: {reason}")
+            messages.success(request, "أُلغيت الدفعة. تبقى في السجل مع سبب الإلغاء ولا تُحتسب.")
+            return redirect("manage", res=res)
+        if request.POST.get("action") == "delete" and editing and not cfg.get("cancel_only"):
+            AuditLog.log(request.user, f"حذف من {cfg['title']}", editing,
+                         "؛ ".join(f"{Model._meta.get_field(f).verbose_name}: {getattr(editing, f)}"
+                                   for f in cfg["fields"] if f != "image"))
             editing.delete()
             messages.success(request, "حُذف العنصر.")
             return redirect("manage", res=res)
-        form = Form(request.POST, instance=editing)
+        form = Form(request.POST, request.FILES, instance=editing)
         if form.is_valid():
+            changed = ", ".join(form.changed_data)
             obj = form.save(commit=False)
             if cfg.get("before_save"):
                 cfg["before_save"](obj, request.user)
             obj.save()
+            AuditLog.log(request.user, f"{'تعديل' if editing else 'إضافة'} — {cfg['title']}", obj, changed)
             messages.success(request, "حُفظت التعديلات." if editing else "أُضيف العنصر.")
             return redirect("manage", res=res)
     else:
         form = Form(instance=editing)
 
-    qs = Model.objects.all()
+    qs = cfg["queryset"]() if cfg.get("queryset") else Model.objects.all()
     q = request.GET.get("q", "").strip()
     if q:
         cond = Q()
@@ -615,6 +736,8 @@ def schedule_admin(request):
             paid, unpaid = subs.members_by_status(inst)
             state = "upcoming" if today < inst.start_date else ("open" if today <= inst.end_date else "closed")
             insts.append({"form": form, "inst": inst, "paid": paid, "unpaid": unpaid, "state": state,
+                          "wa_text": f"السلام عليكم، نذكّرك بتسديد الدفعة {inst.ordinal} من اشتراكات مكتب شباب أهل بلات "
+                                     f"الزينبيين لسنة {inst.plan.year} قبل {inst.end_date:%d/%m/%Y}. شكراً لك.",
                           "reminders": list(inst.reminders.all()),
                           "next": subs.due_reminder_kind(inst, today)})
     log = list(Reminder.objects.filter(installment__plan=plan).select_related("installment", "news")) if plan else []
@@ -650,7 +773,105 @@ def cron_reminders(request, token):
     if len(expected) < 20 or not secrets.compare_digest(token, expected):
         raise Http404
     created = subs.run_reminders()
-    return HttpResponse(f"OK {len(created)}\n", content_type="text/plain")
+    from .backup import backup_db
+    saved = backup_db()
+    return HttpResponse(f"OK {len(created)}" + (" backup" if saved else "") + "\n", content_type="text/plain")
+
+
+# ---------------------------------------------------------------------------
+# Receipts, activity log, password requests, annual report, SEO
+# ---------------------------------------------------------------------------
+@login_required
+def receipt(request, pk):
+    p = Payment.all_objects.select_related("member__user", "recorded_by").filter(pk=pk).first()
+    if p is None:
+        raise Http404
+    if not (p.member.user_id == request.user.pk or roles.has_role(request.user, roles.FINANCE)):
+        raise PermissionDenied
+    from .receipts import receipt_pdf
+    resp = HttpResponse(receipt_pdf(p), content_type="application/pdf")
+    resp["Content-Disposition"] = f'inline; filename="{p.receipt_no}.pdf"'
+    return resp
+
+
+@role_required(roles.ADMIN)
+def audit(request):
+    qs = AuditLog.objects.select_related("user")
+    who = request.GET.get("who", "")
+    q = request.GET.get("q", "").strip()
+    if who:
+        qs = qs.filter(user__username=who)
+    if q:
+        qs = qs.filter(Q(action__icontains=q) | Q(target__icontains=q) | Q(details__icontains=q))
+    pg = paginate(request, qs, 25)
+    users = (User.objects.filter(auditlog__isnull=False).distinct().order_by("username")
+             .values_list("username", flat=True))
+    return render(request, "core/audit.html", {"items": pg["page"], "who": who, "q": q, "users": users,
+                                               "n_shown": qs.count(), **pg})
+
+
+def password_request(request):
+    """No e-mail on file: the member asks the director, who gives a new temporary password."""
+    from .forms import PasswordRequestForm
+    form = PasswordRequestForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        d = form.cleaned_data
+        key = f"pwreq-{request.META.get('REMOTE_ADDR', '')}"
+        from django.core.cache import cache
+        if cache.get(key, 0) >= 3:
+            messages.error(request, "أرسلت عدة طلبات. انتظر قليلاً أو تواصل مع المدير مباشرة.")
+            return redirect("password_request")
+        cache.set(key, cache.get(key, 0) + 1, 3600)
+        Message.objects.create(kind=Message.RESET, name=d["name"], phone=d["phone"],
+                               body=f"طلب كلمة مرور جديدة للحساب [{d['username']}]."
+                                    + (f"\n{d['note']}" if d["note"] else ""))
+        messages.success(request, "وصل طلبك إلى المدير. سيعطيك كلمة مرور مؤقتة جديدة بعد التأكد من هويتك.")
+        return redirect("login")
+    return render(request, "core/password_request.html", {"form": form})
+
+
+@role_required(roles.FINANCE)
+def annual_report(request, year):
+    """Printable yearly financial report (print → PDF from the browser)."""
+    rows = _subs_rows(year)
+    plan = SubscriptionYear.objects.filter(year=year).first()
+    insts = []
+    if plan:
+        for inst in plan.installments.all():
+            paid, unpaid = subs.members_by_status(inst)
+            insts.append({"inst": inst, "paid": len(paid), "unpaid": len(unpaid)})
+    ledger_in = LedgerEntry.objects.filter(kind="in", date__year=year).order_by("date")
+    ledger_out = LedgerEntry.objects.filter(kind="out", date__year=year).order_by("date")
+    donations = Donation.objects.filter(date__year=year)
+    subs_total = Payment.objects.filter(year=year).aggregate(s=Sum("amount"))["s"] or 0
+    t_in, t_out, t_don = _sum(ledger_in), _sum(ledger_out), _sum(donations)
+    AuditLog.log(request.user, "عرض التقرير السنوي", year)
+    return render(request, "core/annual_report.html", {
+        "year": year, "rows": rows, "insts": insts, "subs_total": subs_total,
+        "arrears": sum(r["arrears"] for r in rows), "n_late": sum(1 for r in rows if r["arrears"] > 0),
+        "ledger_in": ledger_in, "ledger_out": ledger_out, "t_in": t_in, "t_out": t_out, "t_bal": t_in - t_out,
+        "donations_total": t_don, "n_donors": donations.values("donor_name").distinct().count(),
+        "n_cancelled": Payment.all_objects.filter(year=year, cancelled=True).count(),
+        "now": timezone.localtime(),
+    })
+
+
+def robots_txt(request):
+    lines = ["User-agent: *", "Disallow: /manage/", "Disallow: /dashboard/", "Disallow: /me/",
+             "Disallow: /admin/", "Disallow: /cron/", "Disallow: /receipt/", "Disallow: /finance/",
+             f"Sitemap: {request.build_absolute_uri(reverse('sitemap'))}"]
+    return HttpResponse("\n".join(lines) + "\n", content_type="text/plain")
+
+
+def sitemap_xml(request):
+    pages = ["home", "about", "achievements", "news", "contact"]
+    last = News.objects.filter(published=True, is_public=True).order_by("-created").first()
+    urls = "".join(
+        f"<url><loc>{request.build_absolute_uri(reverse(n))}</loc>"
+        + (f"<lastmod>{last.created:%Y-%m-%d}</lastmod>" if last and n == "news" else "") + "</url>"
+        for n in pages)
+    xml = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>'
+    return HttpResponse(xml, content_type="application/xml")
 
 
 from django.contrib.auth.views import PasswordChangeView as _PasswordChangeView
@@ -663,5 +884,8 @@ class PasswordChange(_PasswordChangeView):
     success_url = "/me/"
 
     def form_valid(self, form):
+        resp = super().form_valid(form)
+        AccountFlag.require_change(self.request.user, False)
+        AuditLog.log(self.request.user, "تغيير كلمة المرور", self.request.user.username)
         messages.success(self.request, "تم تغيير كلمة المرور بنجاح.")
-        return super().form_valid(form)
+        return resp

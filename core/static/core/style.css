@@ -699,3 +699,23 @@ img,svg,video{max-width:100%}
   .kpi,.tile{padding:12px 11px 10px !important}
   .kpi b,.tile b{font-size:1.1rem !important}
 }
+
+/* --- v28: report, stats bars, archive, receipts, achievements pictures --- */
+.report-head{display:flex;gap:16px;align-items:center}
+.report-logo{width:72px;height:72px;border-radius:50%}
+@media print{.report .tablebox{overflow:visible}.page-break{break-before:page}.report .kpi::after,.report .kpi::before{display:none}.msgs{display:none}}
+.mbar{display:grid;grid-template-columns:70px 1fr;gap:10px;align-items:center;font-size:.85rem;margin-bottom:8px}
+.mbar .bars{display:grid;gap:3px}
+.mbar .b{height:9px;border-radius:5px;background:var(--blue);min-width:2px}
+.mbar .b.o{background:var(--red)}
+.legend{display:flex;gap:14px;font-size:.85rem;color:var(--muted);margin-bottom:10px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--blue);vertical-align:middle;margin-inline-end:4px}
+.legend i.o{background:var(--red)}
+.rate{display:flex;align-items:center;gap:10px}
+.rate .bar-track{flex:1;min-width:80px}
+.ach-img{display:block;width:100%;max-height:260px;object-fit:cover;border-radius:12px;margin-top:10px}
+.wa{display:inline-flex;align-items:center;gap:4px;font-size:.8rem;font-weight:700;color:#17794f;background:#e6f6ef;border-radius:99px;padding:1px 9px;text-decoration:none;white-space:nowrap}
+.due-card{border-inline-start:4px solid var(--red)}
+.due-card.okc{border-inline-start-color:var(--blue)}
+.cancelled td{color:var(--muted);text-decoration:line-through}
+.cancelled td:last-child,.cancelled td.keep{text-decoration:none}

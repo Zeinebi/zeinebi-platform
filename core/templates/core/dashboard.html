@@ -10,6 +10,27 @@
       {% if is_finance %}<span class="pill mid">مسؤول المالية</span>{% endif %}
       {% if is_media %}<span class="pill brown">مسؤول الإعلام</span>{% endif %}{% endif %}
   </p>
+  {% if my_member %}
+  <div class="grid g3" style="margin-bottom:20px">
+    <div class="card due-card {% if not to_pay_total %}okc{% endif %}">
+      <h3>{% if to_pay_total %}عليك الآن: {{ to_pay_total|money }} أوقية{% else %}لا شيء مستحق عليك الآن ✓{% endif %}</h3>
+      {% for r in to_pay %}<p style="margin:4px 0">الدفعة {{ r.inst.ordinal }} {{ r.inst.plan.year }} — {{ r.remaining|money }}
+        {% if r.state == "late" %}<span class="pill no">متأخرة</span>{% else %}<span class="pill mid">قبل {{ r.inst.end_date|date:"d/m" }}</span>{% endif %}</p>{% endfor %}
+      <p style="margin-top:10px"><a class="btn line sm" href="{% url 'my_space' %}">دفعاتي وسجلي ←</a></p>
+    </div>
+    <div class="card"><h3>آخر دفعة سدّدتها</h3>
+      {% if last_payment %}<p>{{ last_payment.date|date:"d/m/Y" }} — {{ last_payment.amount|money }} أوقية</p>
+      <p><a class="btn line sm" href="{% url 'receipt' last_payment.pk %}" target="_blank">⬇ الإيصال {{ last_payment.receipt_no }}</a></p>
+      {% else %}<p class="muted">لا توجد دفعات مسجّلة بعد.</p>{% endif %}
+    </div>
+    <div class="card news-item internal"><h3>آخر إعلان</h3>
+      {% if last_news %}<time>{{ last_news.created|date:"d/m/Y" }}</time><p><b>{{ last_news.title }}</b><br>{{ last_news.body|truncatechars:160|linebreaksbr }}</p>
+        {% if last_news.my_due %}<p><span class="pill no">المستحق عليك: {{ last_news.my_due|money }} أوقية</span></p>{% endif %}
+        <p><a href="{% url 'news' %}">كل الإعلانات ←</a></p>
+      {% else %}<p class="muted">لا إعلانات حالياً.</p>{% endif %}
+    </div>
+  </div>
+  {% endif %}
   <div class="tiles">
     {% if my_member %}
     <a class="tile t-blue" href="{% url 'my_space' %}">
@@ -52,9 +73,12 @@
     <a class="tile t-red" href="{% url 'accounts_admin' %}">
       <span class="tile-ico">{% icon "users" %}</span><h3 class="tile-title">الأعضاء والحسابات</h3>
       <span class="tile-sub">إدارة الأعضاء وحسابات الدخول والأدوار.</span>{% icon "users" "tile-wm" %}</a>
+    <a class="tile t-red" href="{% url 'audit' %}">
+      <span class="tile-ico">{% icon "book" %}</span><h3 class="tile-title">سجل النشاط</h3>
+      <span class="tile-sub">من سجّل أو ألغى دفعة، ومن عدّل عضواً أو حساباً، ومتى.</span>{% icon "book" "tile-wm" %}</a>
     <a class="tile t-red" href="{% url 'stats' %}">
       <span class="tile-ico">{% icon "chart" %}</span><h3 class="tile-title">الإحصائيات</h3>
-      <span class="tile-sub">نسبة التسديد، المتأخرات، والأعضاء حسب الفئة.</span>{% icon "chart" "tile-wm" %}</a>
+      <span class="tile-sub">نسبة التسديد، المداخيل والمصاريف شهرياً، والتقرير المالي السنوي.</span>{% icon "chart" "tile-wm" %}</a>
     {% endif %}
     <a class="tile t-gray" href="{% url 'password_change' %}">
       <span class="tile-ico">{% icon "lock" %}</span><h3 class="tile-title">تغيير كلمة المرور</h3>

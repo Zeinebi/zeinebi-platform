@@ -22,6 +22,12 @@ urlpatterns = [
     path("manage/members/", views.members_admin, name="members_admin"),
     path("manage/accounts/", views.accounts_admin, name="accounts_admin"),
     path("manage/schedule/", views.schedule_admin, name="schedule_admin"),
+    path("manage/audit/", views.audit, name="audit"),
+    path("manage/report/<int:year>/", views.annual_report, name="annual_report"),
+    path("receipt/<int:pk>/", views.receipt, name="receipt"),
+    path("password/request/", views.password_request, name="password_request"),
+    path("robots.txt", views.robots_txt, name="robots"),
+    path("sitemap.xml", views.sitemap_xml, name="sitemap"),
     path("cron/reminders/<str:token>/", views.cron_reminders, name="cron_reminders"),
     path("manage/<slug:res>/", views.manage, name="manage"),
 ]

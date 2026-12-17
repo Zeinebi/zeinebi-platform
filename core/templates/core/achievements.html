@@ -9,7 +9,7 @@
     <a class="chip {% if y == '2026' %}on{% endif %}" href="?y=2026">2026</a>
   </div>
   <div class="tl">{% for a in items %}
-    <div class="card ach"><span class="yr {% if a.year == '2026' %}y2026{% elif a.year == 'both' %}both{% endif %}">{% if a.year == 'both' %}2025 · 2026{% else %}{{ a.year }}{% endif %}</span><div>{{ a.text }}</div></div>
+    <div class="card ach"><span class="yr {% if a.year == '2026' %}y2026{% elif a.year == 'both' %}both{% endif %}">{% if a.year == 'both' %}2025 · 2026{% else %}{{ a.year }}{% endif %}</span><div>{{ a.text }}{% if a.image %}<img class="ach-img" src="{{ a.image.url }}" alt="" loading="lazy">{% endif %}</div></div>
   {% empty %}<p>لا توجد منجزات بعد.</p>{% endfor %}</div>
   {% include "core/_pagination.html" %}
 </div></section>{% endblock %}

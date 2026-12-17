@@ -3,10 +3,37 @@
 {% block content %}<section><div class="wrap">
   <div class="eyebrow">المدير</div><h1 class="page">الإحصائيات</h1>
   <div class="grid g3" style="margin-bottom:18px">
-    <div class="card kpi in"><small>الأعضاء</small><b>{{ n_members }}</b></div>
+    <div class="card kpi in"><small>الأعضاء</small><b>{{ n_members }}</b><span class="unit">{{ n_active }} نشط</span></div>
     <div class="card kpi bal"><small>أعضاء لديهم حساب دخول</small><b>{{ n_accounts }}</b></div>
     <div class="card"><h3>حسب الفئة</h3>{% for c in by_cat %}<p>فئة {{ c.category|money }}: <b>{{ c.n }}</b> عضواً</p>{% endfor %}</div>
   </div>
-  <div class="tablebox"><table><thead><tr><th>السنة</th><th class="num">أعضاء دفعوا</th><th class="num">مجموع الاشتراكات</th></tr></thead>
-  <tbody>{% for r in by_year %}<tr><td>{{ r.year }}</td><td class="num">{{ r.n }}</td><td class="num">{{ r.total|money }}</td></tr>{% endfor %}</tbody></table></div>
+
+  <div class="grid g2">
+    <div>
+      <h2>نسبة التسديد حسب الدفعة</h2>
+      <div class="tablebox"><table><thead><tr><th>الدفعة</th><th class="num">سدّدوا</th><th>النسبة</th></tr></thead>
+        <tbody>{% for r in inst_rows %}<tr><td>{{ r.inst.ordinal }} {{ r.inst.plan.year }}</td><td class="num">{{ r.paid }}/{{ r.total }}</td>
+          <td><div class="rate"><div class="bar-track"><div class="bar-fill" style="width:{{ r.rate }}%"></div></div><b>{{ r.rate }}٪</b></div></td></tr>
+        {% empty %}<tr><td colspan="3">لا توجد دفعات بدأت بعد.</td></tr>{% endfor %}</tbody></table></div>
+
+      <h2 style="margin-top:22px">الاشتراكات حسب السنة</h2>
+      <div class="tablebox"><table><thead><tr><th>السنة</th><th class="num">أعضاء دفعوا</th><th>نسبة الأعضاء</th><th class="num">مجموع الاشتراكات</th></tr></thead>
+        <tbody>{% for r in by_year %}<tr><td>{{ r.year }}</td><td class="num">{{ r.n }}</td>
+          <td><div class="rate"><div class="bar-track"><div class="bar-fill" style="width:{{ r.rate }}%"></div></div><b>{{ r.rate }}٪</b></div></td>
+          <td class="num">{{ r.total|money }}</td></tr>{% endfor %}</tbody></table></div>
+
+      <div class="card" style="margin-top:22px"><h3>التقرير المالي السنوي</h3>
+        <p class="muted" style="font-size:.9rem">تقرير جاهز للطباعة أو الحفظ PDF، يُعرض في الجمعية العامة.</p>
+        <p style="display:flex;gap:8px;flex-wrap:wrap">{% for y in report_years %}<a class="btn line sm" href="{% url 'annual_report' y %}">تقرير {{ y }}</a>{% endfor %}</p></div>
+    </div>
+    <div>
+      <h2>المداخيل والمصاريف — آخر 12 شهراً</h2>
+      <div class="card">
+        <div class="legend"><span><i></i>المداخيل (اشتراكات، تبرعات، بنود)</span><span><i class="o"></i>المصاريف</span></div>
+        {% for r in month_rows %}<div class="mbar"><span>{{ r.m|date:"m/Y" }}</span>
+          <div class="bars" title="مداخيل {{ r.inc }} — مصاريف {{ r.out }}">
+            <div class="b" style="width:{{ r.pi }}%"></div><div class="b o" style="width:{{ r.po }}%"></div></div></div>{% endfor %}
+      </div>
+    </div>
+  </div>
 </div></section>{% endblock %}
