@@ -913,8 +913,8 @@ def schedule_admin(request):
             paid, unpaid = subs.members_by_status(inst)
             state = "upcoming" if today < inst.start_date else ("open" if today <= inst.end_date else "closed")
             insts.append({"form": form, "inst": inst, "paid": paid, "unpaid": unpaid, "state": state,
-                          "wa_text": f"السلام عليكم، نذكّرك بتسديد الدفعة {inst.ordinal} من اشتراكات مكتب شباب أهل بلات "
-                                     f"الزينبيين لسنة {inst.plan.year} قبل {inst.end_date:%d/%m/%Y}. شكراً لك.",
+                          "wa_text": f"السلام عليكم، نذكّرك بتسديد الدفعة {inst.ordinal} من اشتراكات مكتب شباب منظمة بلات للتكافل "
+                                     f"الاجتماعي والتنمية لسنة {inst.plan.year} قبل {inst.end_date:%d/%m/%Y}. شكراً لك.",
                           "reminders": list(inst.reminders.all()),
                           "next": subs.due_reminder_kind(inst, today)})
     log = list(Reminder.objects.filter(installment__plan=plan).select_related("installment", "news")) if plan else []

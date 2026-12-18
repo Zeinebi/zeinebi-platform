@@ -4,8 +4,8 @@ from io import BytesIO
 from django.conf import settings
 from django.utils import timezone
 
-ORG = "مكتب شباب أهل بلات الزينبيون"
-ORG2 = "منظمة بلات للتكافل الاجتماعي والتنمية"
+ORG = "مكتب شباب منظمة بلات"
+ORG2 = "للتكافل الاجتماعي والتنمية"
 FONTS = settings.BASE_DIR / "core" / "static" / "core" / "fonts"
 
 BLUE = "#0b74b0"

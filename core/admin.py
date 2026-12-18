@@ -3,7 +3,7 @@ from django.utils import timezone
 
 from .models import Achievement, Donation, LedgerEntry, Member, Message, News, Payment
 
-admin.site.site_header = "إدارة منصة شباب أهل بلات الزينبيون"
+admin.site.site_header = "إدارة منصة مكتب شباب منظمة بلات للتكافل الاجتماعي والتنمية"
 admin.site.site_title = "إدارة المنصة"
 admin.site.index_title = "لوحة الإدارة"
 admin.site.site_url = "/"

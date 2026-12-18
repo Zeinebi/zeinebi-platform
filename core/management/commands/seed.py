@@ -101,7 +101,7 @@ class Command(BaseCommand):
             LedgerEntry.objects.create(kind=LedgerEntry.EXPENSE, label=label, amount=amount, date=D(2026, 10, 25))
         for i, (y, ar, fr) in enumerate(ACHIEVEMENTS):
             Achievement.objects.create(year=y, text=ar, text_fr=fr, order=i)
-        News.objects.create(title="إطلاق منصة شباب أهل بلات الزينبيون",
+        News.objects.create(title="إطلاق منصة مكتب شباب منظمة بلات للتكافل الاجتماعي والتنمية",
                             body="يسرّ مكتب الشباب إطلاق منصته الرقمية لمتابعة الأنشطة والاشتراكات والشفافية المالية.")
         News.objects.create(title="تذكير بالاشتراكات", is_public=False,
                             body="نذكّر الأعضاء بتسديد الدفعة الثالثة من اشتراكات 2026 قبل نهاية السنة.")

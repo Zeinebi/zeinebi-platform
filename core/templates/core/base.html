@@ -3,14 +3,14 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}{% endblock %}شباب أهل بلات الزينبيون</title>
-<meta name="description" content="{% block description %}مكتب شباب أهل بلات الزينبيون — منظمة بلات للتكافل الاجتماعي والتنمية: أنشطة شبابية، مسابقات رمضانية، دعم التعليم وتكريم المتفوقين.{% endblock %}">
+<title>{% block title %}{% endblock %}مكتب شباب منظمة بلات</title>
+<meta name="description" content="{% block description %}مكتب شباب منظمة بلات للتكافل الاجتماعي والتنمية: أنشطة شبابية، مسابقات رمضانية، دعم التعليم وتكريم المتفوقين.{% endblock %}">
 {% if user.is_authenticated or request.resolver_match.url_name in "dashboard my_space finance_admin manage members_admin accounts_admin schedule_admin audit stats inbox annual_report password_change password_request" %}<meta name="robots" content="noindex">{% endif %}
 <link rel="canonical" href="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ar_AR">
-<meta property="og:site_name" content="شباب أهل بلات الزينبيون">
-<meta property="og:title" content="{% block og_title %}مكتب شباب أهل بلات الزينبيون{% endblock %}">
+<meta property="og:site_name" content="مكتب شباب منظمة بلات للتكافل الاجتماعي والتنمية">
+<meta property="og:title" content="{% block og_title %}مكتب شباب منظمة بلات للتكافل الاجتماعي والتنمية{% endblock %}">
 <meta property="og:description" content="{% block og_description %}جيل شبابي واعٍ ومسؤول، يخدم مجتمعه ووطنه.{% endblock %}">
 <meta property="og:url" content="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}">
 <meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'core/og.jpg' %}">
@@ -24,7 +24,7 @@
 {% with u=request.resolver_match.url_name %}
 <header class="nav">
   <div class="wrap">
-    <a class="brand" href="{% url 'home' %}"><img class="logo" src="{% static 'core/logo.webp' %}" alt=""><span>شباب أهل بلات الزينبيون</span></a>
+    <a class="brand" href="{% url 'home' %}"><img class="logo" src="{% static 'core/logo.webp' %}" alt=""><span>مكتب شباب منظمة بلات</span></a>
     <button class="menu-btn" id="menuBtn" aria-label="القائمة" aria-expanded="false">☰</button>
     <nav class="links" id="nav">
       <a href="{% url 'home' %}" {% if u == 'home' %}class="active"{% endif %}>الرئيسية</a>
@@ -49,7 +49,7 @@
 
 <main>{% block content %}{% endblock %}</main>
 
-<footer><div class="wrap"><img src="{% static 'core/logo.webp' %}" alt=""><b>شباب أهل بلات الزينبيون</b> — مكتب الشباب</div></footer>
+<footer><div class="wrap"><img src="{% static 'core/logo.webp' %}" alt=""><b>مكتب شباب منظمة بلات للتكافل الاجتماعي والتنمية</b></div></footer>
 
 <script>
 const nav=document.getElementById("nav"), btn=document.getElementById("menuBtn");
