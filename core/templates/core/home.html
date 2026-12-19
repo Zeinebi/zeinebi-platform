@@ -15,9 +15,7 @@
       <img class="hero-logo" src="{% static 'core/logo.webp' %}" alt="شعار منظمة بلات للتكافل الاجتماعي والتنمية">
     </div>
     <div class="hero-stats">
-      <div class="hs hs-blue"><span class="hs-ico">{% icon "users" %}</span><small>الأعضاء</small><b data-count="{{ n_members }}">{{ n_members }}</b><span class="hs-sub">عضواً مسجّلاً</span>{% icon "users" "hs-wm" %}</div>
       <div class="hs hs-gold"><span class="hs-ico">{% icon "trophy" %}</span><small>المنجزات</small><b data-count="{{ n_achievements }}">{{ n_achievements }}</b><span class="hs-sub">إنجازاً</span>{% icon "trophy" "hs-wm" %}</div>
-      <div class="hs hs-green"><span class="hs-ico">{% icon "gift" %}</span><small>المتبرعون</small><b data-count="{{ n_donors }}">{{ n_donors }}</b><span class="hs-sub">متبرعاً</span>{% icon "gift" "hs-wm" %}</div>
       {% if user.is_authenticated %}<div class="hs hs-gold"><span class="hs-ico">{% icon "wallet" %}</span><small>الرصيد الحالي</small><b data-count="{{ balance|stringformat:'d' }}">{{ balance|money }}</b><span class="hs-sub">أوقية قديمة</span>{% icon "wallet" "hs-wm" %}</div>{% else %}<div class="hs hs-green"><span class="hs-ico">{% icon "pin" %}</span><small>مناطق النشاط</small><b>3</b><span class="hs-sub">مناطق</span>{% icon "pin" "hs-wm" %}</div>{% endif %}
     </div>
   </div>
