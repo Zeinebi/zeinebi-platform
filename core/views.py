@@ -15,7 +15,7 @@ from django.utils import timezone
 
 from . import roles
 from .forms import AccountForm, MemberForm, PaymentForm, ProfileForm
-from .models import (INSTALLMENTS_PER_YEAR, AccountFlag, Achievement, AuditLog, Donation, Installment,
+from .models import (INSTALLMENTS_PER_YEAR, AccountFlag, Achievement, AuditLog, achievement_year_choices, achievement_years, Donation, Installment,
                      LedgerEntry, Member, Message, News, Payment, Reminder, SubscriptionYear)
 from .roles import role_required
 from . import subscriptions as subs
@@ -117,12 +117,14 @@ def achievements(request):
     # newest year first ("both" counts as 2026), then the office's own order
     qs = Achievement.objects.annotate(sort_year=Case(When(year="both", then=Value("2026")), default="year")) \
         .order_by("-sort_year", "order", "id")
-    if y == "2025":
-        qs = qs.filter(year="2025")
-    elif y == "2026":
-        qs = qs.filter(year__in=["2026", "both"])  # 2025-2026 achievements count for 2026
+    years = achievement_years()
+    if y in years:  # 2025-2026 achievements count for 2026
+        qs = qs.filter(year__in=[y, "both"] if y == "2026" else [y])
+    else:
+        y = "all"
     pg = paginate(request, qs, 8)
-    return render(request, "core/achievements.html", {"items": pg["page"], "y": y, **pg})
+    return render(request, "core/achievements.html",
+                  {"items": pg["page"], "y": y, "years": years, "latest": years[0], **pg})
 
 
 @login_required
@@ -781,12 +783,12 @@ RESOURCES = {
         model=Achievement, title="المنجزات", eyebrow="مسؤول الإعلام", role=roles.MEDIA,
         fields=["year", "text", "text_fr", "order", "image"], search=["text", "text_fr"],
         before_save=lambda o, u: _shrink_image(o.image),
-        filters=[("year", "كل السنوات", lambda: Achievement.YEAR_CHOICES)],
+        filters=[("year", "كل السنوات", achievement_year_choices)],
         columns=[("الإنجاز", lambda o: o.text[:110] + ("…" if len(o.text) > 110 else ""), ""),
                  ("صورة", lambda o: "📷" if o.image else "—", ""),
                  ("السنة", lambda o: o.get_year_display(), ""), ("الترتيب", lambda o: o.order, "num")],
         kpis=lambda qs: [("كل المنجزات", qs.count(), "in", "")] +
-                        [(lbl, qs.filter(year=v).count(), "bal", "") for v, lbl in Achievement.YEAR_CHOICES],
+                        [(lbl, qs.filter(year=v).count(), "bal", "") for v, lbl in achievement_year_choices()],
         widgets={"text": dj_forms.Textarea(attrs={"rows": 4}), "text_fr": dj_forms.Textarea(attrs={"rows": 3, "dir": "ltr"})},
     ),
 }

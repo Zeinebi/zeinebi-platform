@@ -122,6 +122,20 @@ class RoleAccessTests(TestCase):
         keys = ["2026" if y == "both" else y for y in years]
         self.assertEqual(keys, sorted(keys, reverse=True))
 
+    def test_achievement_years_appear_by_themselves(self):
+        import datetime
+        from unittest import mock
+        html = self.client.get(reverse("achievements")).content.decode()
+        self.assertIn('href="?y=2026"', html)
+        self.assertIn('href="?y=2025"', html)
+        with mock.patch("django.utils.timezone.localdate", return_value=datetime.date(2027, 1, 1)):
+            html = self.client.get(reverse("achievements")).content.decode()
+            self.assertLess(html.index('href="?y=2027"'), html.index('href="?y=2026"'))
+            from .models import Achievement
+            self.assertIn("2027", dict(Achievement._meta.get_field("year").choices))
+            r = self.client.get(reverse("achievements"), {"y": 2027})
+            self.assertEqual(len(r.context["items"]), 0)
+
     def test_manage_year_filter(self):
         from .seed_data import DONORS_2025, EXPENSE, INCOME
         sp = lambda n: f"{n:,}".replace(",", " ")

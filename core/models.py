@@ -159,9 +159,17 @@ class LedgerEntry(models.Model):
         return f"{self.get_kind_display()}: {self.label} ({self.amount})"
 
 
+def achievement_years():
+    """From 2025 to the current year, newest first: a new year appears by itself on 1 January."""
+    return [str(y) for y in range(max(timezone.localdate().year, 2026), 2024, -1)]
+
+
+def achievement_year_choices():
+    return [(y, y) for y in achievement_years()] + [("both", "2025 و 2026")]
+
+
 class Achievement(models.Model):
-    YEAR_CHOICES = [("2025", "2025"), ("2026", "2026"), ("both", "2025 و 2026")]
-    year = models.CharField("السنة", max_length=10, choices=YEAR_CHOICES)
+    year = models.CharField("السنة", max_length=10, choices=achievement_year_choices)
     text = models.TextField("النص بالعربية")
     text_fr = models.TextField("النص بالفرنسية", blank=True)
     order = models.PositiveIntegerField("الترتيب", default=0)
