@@ -31,6 +31,8 @@ def _ledger_all_years(qs=None):
     """All entries, without the carry-overs that repeat an earlier year's balance
     (only the first year's opening balance is real money coming in)."""
     qs = LedgerEntry.objects.all() if qs is None else qs
+    if qs.dates("date", "year").count() <= 1:  # one year shown: its opening balance counts
+        return qs
     first = LedgerEntry.objects.order_by("date").values_list("date", flat=True).first()
     return qs.exclude(carryover=True, date__year__gt=first.year) if first else qs
 
@@ -698,6 +700,10 @@ def _shrink_image(field, max_side=1600):
     field.name = name
 
 
+def _date_years(Model):
+    return [(str(d.year), str(d.year)) for d in Model.objects.dates("date", "year", order="DESC")]
+
+
 RESOURCES = {
     "payments": dict(
         model=Payment, title="دفعات الاشتراكات", eyebrow="مسؤول المالية", role=roles.FINANCE,
@@ -727,7 +733,8 @@ RESOURCES = {
         can_edit=roles.can_edit_finance,
         fields=["donor_name", "member", "amount", "campaign", "date"], dates=["date"],
         search=["donor_name", "campaign"],
-        filters=[("campaign", "كل الحملات", lambda: [(c, c) for c in
+        filters=[("y", "كل السنوات", lambda: _date_years(Donation)),
+                 ("campaign", "كل الحملات", lambda: [(c, c) for c in
                   Donation.objects.order_by("campaign").values_list("campaign", flat=True).distinct()])],
         columns=[("المتبرع", lambda o: o.donor_name, ""), ("المبلغ", lambda o: _m(o.amount), "num"),
                  ("الحملة", lambda o: o.campaign, ""), ("التاريخ", lambda o: o.date.strftime("%Y-%m-%d"), "")],
@@ -739,7 +746,8 @@ RESOURCES = {
         can_edit=roles.can_edit_finance,
         fields=["kind", "label", "amount", "date", "carryover", "note"], dates=["date"],
         search=["label", "note"],
-        filters=[("kind", "كل البنود", lambda: LedgerEntry.KIND_CHOICES)],
+        filters=[("y", "كل السنوات", lambda: _date_years(LedgerEntry)),
+                 ("kind", "كل البنود", lambda: LedgerEntry.KIND_CHOICES)],
         columns=[("البند", lambda o: o.label, ""),
                  ("النوع", lambda o: format_html('<span class="pill {}">{}</span>',
                                                 "ok" if o.kind == LedgerEntry.INCOME else "no", o.get_kind_display()), ""),
@@ -841,7 +849,9 @@ def manage(request, res):
     for name, label_all, choices in cfg.get("filters", []):
         val = request.GET.get(name, "")
         opts = [(str(v), str(lbl)) for v, lbl in choices()]
-        if val and val in dict(opts):
+        if val and val in dict(opts) and name == "y":  # year of the date field
+            qs = qs.filter(date__year=int(val))
+        elif val and val in dict(opts):
             field = Model._meta.get_field(name)
             qs = qs.filter(**{name: (val == "1") if field.get_internal_type() == "BooleanField" else val})
         filters.append({"name": name, "all": label_all, "options": opts, "value": val})

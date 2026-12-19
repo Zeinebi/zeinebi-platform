@@ -117,6 +117,19 @@ class RoleAccessTests(TestCase):
         for total in (sp(income), sp(expense), sp(income - expense)):
             self.assertIn(total, html)
 
+    def test_manage_year_filter(self):
+        from .seed_data import DONORS_2025, EXPENSE, INCOME
+        sp = lambda n: f"{n:,}".replace(",", " ")
+        self.login("finance")
+        r = self.client.get(reverse("manage", args=["donations"]), {"y": 2025})
+        self.assertEqual(r.status_code, 200)
+        html = r.content.decode()
+        self.assertIn(sp(sum(a for _, a in DONORS_2025)), html)
+        self.assertIn('value="2026"', html)
+        # one year of the ledger: its opening balance counts
+        html = self.client.get(reverse("manage", args=["ledger"]), {"y": 2026}).content.decode()
+        self.assertIn(sp(sum(a for _, a in INCOME) - sum(a for _, a in EXPENSE)), html)
+
     def test_report_2025_and_all_years(self):
         from .report_2025 import is_carryover
         from .seed_data import DONORS_2025, EXPENSE, EXPENSE_2025, INCOME, INCOME_2025
