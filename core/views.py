@@ -27,8 +27,9 @@ GOALS = [
 ]
 
 
-def _ledger():
-    rows = {k: list(LedgerEntry.objects.filter(kind=k).order_by("-amount")) for k in ("in", "out")}
+def _ledger(year=None):
+    qs = LedgerEntry.objects.filter(date__year=year) if year else LedgerEntry.objects.all()
+    rows = {k: list(qs.filter(kind=k).order_by("-amount")) for k in ("in", "out")}
     tin = sum(r.amount for r in rows["in"])
     tout = sum(r.amount for r in rows["out"])
     for k in rows:
@@ -108,18 +109,25 @@ def achievements(request):
 def finance(request):
     from . import charts as ch
     from django.db.models.functions import TruncMonth
-    income, expense, tin, tout = _ledger()
-    y = timezone.localdate().year
+    today = timezone.localdate()
+    years = sorted({d.year for d in LedgerEntry.objects.dates("date", "year")}
+                   | {d.year for d in Payment.objects.dates("date", "year")}
+                   | {d.year for d in Donation.objects.dates("date", "year")} | {today.year}, reverse=True)
+    sel = request.GET.get("y", "all")
+    sel = int(sel) if sel.isdigit() and int(sel) in years else None
+    income, expense, tin, tout = _ledger(sel)
+    y = sel or today.year
     inc_m, out_m = [0] * 12, [0] * 12
     for qs in (Payment.objects.filter(date__year=y), Donation.objects.filter(date__year=y)):
         for d, a in qs.values_list("date", "amount"):
             inc_m[d.month - 1] += a
     for d, a in LedgerEntry.objects.filter(kind="out", date__year=y).values_list("date", "amount"):
         out_m[d.month - 1] += a
-    last = max([i for i in range(12) if inc_m[i] or out_m[i]] + [timezone.localdate().month - 1])
+    last = max([i for i in range(12) if inc_m[i] or out_m[i]] + [today.month - 1 if y == today.year else 11])
     ser = [("الاشتراكات والتبرعات", inc_m[:last + 1], ch.BLUE), ("المصاريف", out_m[:last + 1], ch.RED)]
     return render(request, "core/finance.html", {
         "income": income, "expense": expense, "tin": tin, "tout": tout, "balance": tin - tout, "chart_year": y,
+        "years": years, "sel": sel, "balance_label": f"رصيد سنة {sel}" if sel else "الرصيد الحالي",
         "c_in": ch.donut([(r.label, r.amount, ch.PALETTE[i % 8]) for i, r in enumerate(income)],
                          ch.short(tin), "المداخيل", label="المداخيل حسب البند", unit="أوقية", stack=True),
         "c_out": ch.donut([(r.label, r.amount, [ch.RED, "#d9822b", ch.GOLD, "#6b3a1f", "#7c5cbf", "#9aa7b3", ch.BLUE, ch.GREEN][i % 8])

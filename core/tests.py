@@ -117,6 +117,23 @@ class RoleAccessTests(TestCase):
         for total in (sp(income), sp(expense), sp(income - expense)):
             self.assertIn(total, html)
 
+    def test_report_year_filter(self):
+        import datetime
+        from .models import LedgerEntry
+        from .seed_data import INCOME
+        sp = lambda n: f"{n:,}".replace(",", " ")
+        LedgerEntry.objects.create(kind="in", label="بند قديم", amount=777000, date=datetime.date(2024, 3, 1))
+        self.login("member")
+        html = self.client.get(reverse("finance"), {"y": 2024}).content.decode()
+        self.assertIn('href="?y=2024"', html)
+        self.assertIn("رصيد سنة 2024", html)
+        self.assertIn("777 000", html)
+        self.assertNotIn(sp(sum(a for _, a in INCOME)), html)  # other years left out
+        html = self.client.get(reverse("finance")).content.decode()  # all years by default
+        self.assertIn(sp(sum(a for _, a in INCOME) + 777000), html)
+        self.assertIn("الرصيد الحالي", html)
+        self.assertEqual(self.client.get(reverse("finance"), {"y": "1990"}).status_code, 200)  # unknown year: all
+
     def test_pagination_keeps_filters(self):
         self.login("finance")
         r = self.client.get(reverse("finance_admin"), {"year": 2026, "status": "late"})
