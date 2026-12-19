@@ -21,7 +21,7 @@ class RoleAccessTests(TestCase):
         return self.client.get(reverse(name, args=args)).status_code
 
     def test_visitor(self):
-        for name in ("home", "about", "achievements", "news", "contact", "login"):
+        for name in ("home", "about", "achievements", "news", "login"):
             self.assertEqual(self.status(name), 200, name)
         for name in ("finance", "dashboard", "my_space", "finance_admin", "inbox", "stats"):
             self.assertEqual(self.status(name), 302, name)  # sent to login
@@ -184,14 +184,12 @@ class RoleAccessTests(TestCase):
         self.assertEqual(len(r3.context["items"]), 4)  # 12 achievements, 8 per page
         self.assertEqual(self.client.get(reverse("news"), {"page": 99}).status_code, 200)  # out of range -> last page
 
-    def test_contact_creates_message(self):
-        r = self.client.post(reverse("contact"), {"name": "تجربة", "phone": "", "body": "أريد الانضمام"})
-        self.assertEqual(r.status_code, 302)
-        for page in ("contact", "home", "about", "login"):
-            self.assertNotContains(self.client.get(reverse(page)), "type=join")
-        self.assertNotContains(self.client.get(reverse("contact")), "الانضمام")
-        self.login("admin")
-        self.assertIn("أريد الانضمام", self.client.get(reverse("inbox")).content.decode())
+    def test_contact_page_removed(self):
+        self.assertEqual(self.client.get("/contact/").status_code, 404)
+        for page in ("home", "about", "login"):
+            html = self.client.get(reverse(page)).content.decode()
+            self.assertNotIn("تواصل معنا", html)
+            self.assertNotIn("type=join", html)
 
 
 class ManagementPagesTests(TestCase):

@@ -32,7 +32,6 @@
       <a href="{% url 'achievements' %}" {% if u == 'achievements' %}class="active"{% endif %}>المنجزات</a>
       {% if user.is_authenticated %}<a href="{% url 'finance' %}" {% if u == 'finance' %}class="active"{% endif %}>المالية</a>{% endif %}
       <a href="{% url 'news' %}" {% if u == 'news' %}class="active"{% endif %}>الأخبار</a>
-      <a href="{% url 'contact' %}" {% if u == 'contact' %}class="active"{% endif %}>تواصل معنا</a>
       <span class="sep"></span>
       {% if user.is_authenticated %}
         <a href="{% url 'dashboard' %}" class="staff {% if u == 'dashboard' %}active{% endif %}">لوحتي</a>

@@ -14,7 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from . import roles
-from .forms import AccountForm, MemberForm, ContactForm, PaymentForm, ProfileForm
+from .forms import AccountForm, MemberForm, PaymentForm, ProfileForm
 from .models import (INSTALLMENTS_PER_YEAR, AccountFlag, Achievement, AuditLog, Donation, Installment,
                      LedgerEntry, Member, Message, News, Payment, Reminder, SubscriptionYear)
 from .roles import role_required
@@ -163,15 +163,6 @@ def news(request):
     pg = paginate(request, qs, 6)
     subs.attach_my_due(pg["page"], getattr(request.user, "member", None) if request.user.is_authenticated else None)
     return render(request, "core/news.html", {"items": pg["page"], "archive": archive, "n_archived": n_archived, **pg})
-
-
-def contact(request):
-    form = ContactForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        form.save()
-        messages.success(request, "شكراً! وصلت رسالتك وسيتواصل معك المكتب.")
-        return redirect("contact")
-    return render(request, "core/contact.html", {"form": form})
 
 
 # ---------------- logged in ----------------
@@ -1065,7 +1056,7 @@ def robots_txt(request):
 
 
 def sitemap_xml(request):
-    pages = ["home", "about", "achievements", "news", "contact"]
+    pages = ["home", "about", "achievements", "news"]
     last = News.objects.filter(published=True, is_public=True).order_by("-created").first()
     urls = "".join(
         f"<url><loc>{request.build_absolute_uri(reverse(n))}</loc>"

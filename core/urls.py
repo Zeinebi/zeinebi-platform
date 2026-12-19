@@ -9,7 +9,6 @@ urlpatterns = [
     path("achievements/", views.achievements, name="achievements"),
     path("finance/", views.finance, name="finance"),
     path("news/", views.news, name="news"),
-    path("contact/", views.contact, name="contact"),
     path("login/", auth_views.LoginView.as_view(), name="login"),
     path("logout/", auth_views.LogoutView.as_view(), name="logout"),
     path("password/", views.PasswordChange.as_view(), name="password_change"),

@@ -1,18 +1,7 @@
 from django import forms
 
-from .models import Member, Message, Payment
+from .models import Member, Payment
 from .roles import ADMIN, FINANCE, MEDIA, MEMBER, CULTURE, ORGANIZATION, RELATIONS
-
-
-class ContactForm(forms.ModelForm):
-    class Meta:
-        model = Message
-        fields = ["name", "phone", "body"]
-        widgets = {
-            "name": forms.TextInput(attrs={"placeholder": "الاسم الكامل", "autocomplete": "name"}),
-            "phone": forms.TextInput(attrs={"placeholder": "مثال: 22 00 00 00", "inputmode": "tel", "autocomplete": "tel", "dir": "ltr"}),
-            "body": forms.Textarea(attrs={"rows": 5, "placeholder": "اكتب رسالتك هنا…"}),
-        }
 
 
 class PaymentForm(forms.ModelForm):
