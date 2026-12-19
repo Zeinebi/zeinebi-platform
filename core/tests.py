@@ -117,6 +117,18 @@ class RoleAccessTests(TestCase):
         for total in (sp(income), sp(expense), sp(income - expense)):
             self.assertIn(total, html)
 
+    def test_two_year_achievements_count_for_2026(self):
+        from .models import Achievement
+        from .views import _achievements_chart
+        a = Achievement.objects.create(year="both", text="إنجاز ممتد على السنتين")
+        n = {y: Achievement.objects.filter(year=y).count() for y in ("2025", "2026", "both")}
+        svg = _achievements_chart()
+        self.assertIn(f"2026: {n['2026'] + n['both']} ", svg)
+        if n["2025"]:
+            self.assertIn(f"2025: {n['2025']} ", svg)
+        self.assertNotIn(a.text, self.client.get(reverse("achievements"), {"y": "2025"}).content.decode())
+        self.assertIn(a.text, self.client.get(reverse("achievements"), {"y": "2026"}).content.decode())
+
     def test_report_year_filter(self):
         import datetime
         from .models import LedgerEntry

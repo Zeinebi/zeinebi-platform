@@ -71,12 +71,17 @@ def home(request):
     })
 
 
+def _ach_year(y):
+    """The year an achievement counts for: a 2025-2026 one counts for 2026 only."""
+    return "2026" if y == "both" else y
+
+
 def _achievements_chart():
     from . import charts as ch
     counts = {}
     for y in Achievement.objects.values_list("year", flat=True):
-        for yy in (["2025", "2026"] if y == "both" else [y]):
-            counts[yy] = counts.get(yy, 0) + 1
+        yy = _ach_year(y)
+        counts[yy] = counts.get(yy, 0) + 1
     if not counts:
         return ""
     ys = sorted(counts)
@@ -99,8 +104,10 @@ def about(request):
 def achievements(request):
     y = request.GET.get("y", "all")
     qs = Achievement.objects.all()
-    if y in ("2025", "2026"):
-        qs = qs.filter(year__in=[y, "both"])
+    if y == "2025":
+        qs = qs.filter(year="2025")
+    elif y == "2026":
+        qs = qs.filter(year__in=["2026", "both"])  # 2025-2026 achievements count for 2026
     pg = paginate(request, qs, 8)
     return render(request, "core/achievements.html", {"items": pg["page"], "y": y, **pg})
 
