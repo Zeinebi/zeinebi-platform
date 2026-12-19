@@ -1,4 +1,4 @@
-"""Arabic PDF receipt of one subscription payment (reportlab, A5, Tajawal font)."""
+"""Arabic PDF receipt of one subscription payment (reportlab, A5, IBM Plex Sans Arabic font)."""
 from io import BytesIO
 
 from django.conf import settings
@@ -44,9 +44,9 @@ def _register_fonts():
     from reportlab.pdfbase.ttfonts import TTFont
     if "Taj" in pdfmetrics.getRegisteredFontNames():
         return
-    pdfmetrics.registerFont(TTFont("Taj", str(FONTS / "Tajawal-Regular.ttf")))
-    pdfmetrics.registerFont(TTFont("Taj-B", str(FONTS / "Tajawal-Bold.ttf")))
-    pdfmetrics.registerFont(TTFont("Taj-X", str(FONTS / "Tajawal-ExtraBold.ttf")))
+    pdfmetrics.registerFont(TTFont("Taj", str(FONTS / "IBMPlexSansArabic-Regular.ttf")))
+    pdfmetrics.registerFont(TTFont("Taj-B", str(FONTS / "IBMPlexSansArabic-SemiBold.ttf")))
+    pdfmetrics.registerFont(TTFont("Taj-X", str(FONTS / "IBMPlexSansArabic-Bold.ttf")))
 
 
 def receipt_pdf(p):

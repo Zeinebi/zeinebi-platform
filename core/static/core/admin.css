@@ -13,7 +13,7 @@
   --close-button-bg:#7d8b97; --close-button-hover-bg:#5d6b78;
   --delete-button-bg:#b8382f; --delete-button-hover-bg:#962c24;
   --object-tools-fg:#1d1600; --object-tools-bg:#f2b705; --object-tools-hover-bg:#d9a400;
-  --font-family-primary:"Tajawal",system-ui,"Segoe UI",Tahoma,sans-serif;
+  --font-family-primary:"IBM Plex Sans Arabic",system-ui,"Segoe UI",Tahoma,sans-serif;
   color-scheme: light;
 }
 body{background:var(--body-bg);font-size:15px}

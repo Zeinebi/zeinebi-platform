@@ -45,7 +45,7 @@ def _t(x, y, s, size=12, anchor="middle", fill=MUTED, weight=400, extra=""):
 
 def _frame(w, h, body, label):
     return (f'<svg class="chart" viewBox="0 0 {w} {h}" role="img" aria-label="{escape(label)}" '
-            f'xmlns="http://www.w3.org/2000/svg" font-family="Tajawal, Tahoma, sans-serif">{body}</svg>')
+            f'xmlns="http://www.w3.org/2000/svg" font-family="IBM Plex Sans Arabic, Tahoma, sans-serif">{body}</svg>')
 
 
 def _axes(w, h, left, right, top, bottom, vmax, ticks=4, signed_min=0):
