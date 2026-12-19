@@ -29,12 +29,15 @@ def _add_months(d, n):
 
 def default_installment_dates(year, number, count):
     """Default period of installment `number` of `count`: the year split in equal
-    periods; pay during the first month; reminders at the start, 10 days and
-    3 days before the deadline."""
+    periods; it can be paid at any time during its whole period (e.g. 3 installments:
+    01/01-30/04, 01/05-31/08, 01/09-31/12); reminders at the start, 10 days and
+    3 days before the deadline. The last installment always ends on 31/12."""
     months = max(12 // count, 1)
     start = datetime.date(year, 1 + (number - 1) * months, 1) if (number - 1) * months < 12 \
         else datetime.date(year, 12, 1)
-    end = _add_months(start, 1) - datetime.timedelta(days=1)
+    end = _add_months(start, months) - datetime.timedelta(days=1)
+    if number >= count or end.year > year:
+        end = datetime.date(year, 12, 31)
     return dict(start_date=start, end_date=end, reminder_first=start,
                 reminder_second=end - datetime.timedelta(days=10),
                 reminder_final=end - datetime.timedelta(days=3))

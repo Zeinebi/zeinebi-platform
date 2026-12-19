@@ -354,9 +354,10 @@ class SubscriptionScheduleTests(TestCase):
     def test_default_plan(self):
         self.assertEqual([i.start_date for i in (self.i1, self.i2, self.i3)],
                          [self.d(1, 1), self.d(5, 1), self.d(9, 1)])
-        self.assertEqual(self.i1.end_date, self.d(1, 31))
+        self.assertEqual([i.end_date for i in (self.i1, self.i2, self.i3)],
+                         [self.d(4, 30), self.d(8, 31), self.d(12, 31)])
         self.assertEqual((self.i1.reminder_first, self.i1.reminder_second, self.i1.reminder_final),
-                         (self.d(1, 1), self.d(1, 21), self.d(1, 28)))
+                         (self.d(1, 1), self.d(4, 20), self.d(4, 27)))
         self.assertEqual((self.i1.amount_1000, self.i1.amount_500), (4000, 2000))
         # same amounts as the historical rule: category x 4 months
         self.assertEqual(Payment.objects.get(member=self.members["paid"]).amount, 4000)
@@ -377,7 +378,9 @@ class SubscriptionScheduleTests(TestCase):
         rows = subs.member_installments(self.members["paid"], self.plan, self.d(5, 15))
         self.assertEqual([r["state"] for r in rows], ["paid", "open", "upcoming"])
         rows = subs.member_installments(self.members["late"], self.plan, self.d(6, 15))
-        self.assertEqual([r["state"] for r in rows], ["late", "late", "upcoming"])
+        self.assertEqual([r["state"] for r in rows], ["late", "open", "upcoming"])  # 4 months to pay
+        rows = subs.member_installments(self.members["late"], self.plan, self.d(9, 15))
+        self.assertEqual([r["state"] for r in rows], ["late", "late", "open"])
         self.assertEqual(rows[0]["remaining"], 4000)
         half = subs.member_installments(self.members["half"], self.plan, self.d(1, 10))[0]
         self.assertTrue(half["partial"])
@@ -415,19 +418,21 @@ class SubscriptionScheduleTests(TestCase):
     def test_second_and_final_reminders_and_only_latest_shown(self):
         subs.run_reminders(self.d(1, 1))
         Payment.objects.create(member=self.members["half"], year=self.Y, installments=_D("0.5"))
-        second = subs.run_reminders(self.d(1, 21))
+        second = subs.run_reminders(self.d(4, 20))
         self.assertEqual([(r.kind, r.recipients) for r in second], [(Reminder.SECOND, 1)])  # only "late" now
-        final = subs.run_reminders(self.d(1, 28))
+        final = subs.run_reminders(self.d(4, 27))
         self.assertEqual([r.kind for r in final], [Reminder.FINAL])
         self.assertEqual(self.visible_titles("late"), [(Reminder.FINAL, 1)])
         self.assertEqual(self.visible_titles("half"), [])
-        self.assertEqual(subs.run_reminders(self.d(2, 3)), [])
+        self.assertEqual(subs.run_reminders(self.d(4, 29)), [])
 
     def test_missed_reminders_are_not_posted_late(self):
-        self.assertEqual(subs.run_reminders(self.d(3, 1)), [])  # window of installment 1 is over
-        self.assertEqual(Reminder.objects.count(), 0)
-        # task down until the 25th: only the second reminder, not the first too
-        self.assertEqual([r.kind for r in subs.run_reminders(self.d(5, 25))], [Reminder.SECOND])
+        # task down from 1 January until 25 April: only the second reminder, not the first too
+        self.assertEqual([(r.installment.number, r.kind) for r in subs.run_reminders(self.d(4, 25))],
+                         [(1, Reminder.SECOND)])
+        # down again until 8 May: installment 1's final window is over, only installment 2 starts
+        self.assertEqual([(r.installment.number, r.kind) for r in subs.run_reminders(self.d(5, 8))],
+                         [(2, Reminder.FIRST)])
 
     def test_changed_dates_are_followed(self):
         Installment.objects.filter(pk=self.i1.pk).update(reminder_first=self.d(1, 10))
@@ -449,8 +454,8 @@ class SubscriptionScheduleTests(TestCase):
         other = subs.create_plan(self.Y + 1)
         Payment.objects.create(member=self.members["late"], year=self.Y, installments=3)
         subs.run_reminders(_dt.date(self.Y + 1, 1, 1))
-        r = Reminder.objects.get()
-        self.assertEqual(r.installment.plan, other)
+        r = Reminder.objects.get(installment__plan=other)
+        self.assertEqual(r.installment.number, 1)
         self.assertEqual(self.visible_titles("late"), [(Reminder.FIRST, 1)])  # paid Y, not Y+1
 
     def test_cannot_remove_installment_with_reminders(self):
@@ -464,6 +469,24 @@ class SubscriptionScheduleTests(TestCase):
         out = io.StringIO()
         call_command("send_reminders", stdout=out)
         self.assertIn("OK", out.getvalue())
+
+    def test_fix_installment_periods(self):
+        # an old-style schedule (pay in the first month) and one date edited by hand
+        old = {1: (self.d(1, 1), self.d(1, 31)), 2: (self.d(5, 1), self.d(5, 31)), 3: (self.d(9, 1), self.d(9, 15))}
+        for inst in (self.i1, self.i2, self.i3):
+            s, e = old[inst.number]
+            Installment.objects.filter(pk=inst.pk).update(start_date=s, end_date=e, reminder_second=e)
+        out = io.StringIO()
+        call_command("fix_installment_periods", stdout=out)  # dry run changes nothing
+        self.assertIn("2 installment(s) to change", out.getvalue())
+        self.assertEqual(Installment.objects.get(pk=self.i1.pk).end_date, self.d(1, 31))
+        call_command("fix_installment_periods", "--apply", stdout=io.StringIO())
+        i1, i2, i3 = (Installment.objects.get(pk=i.pk) for i in (self.i1, self.i2, self.i3))
+        self.assertEqual((i1.end_date, i1.reminder_second, i1.reminder_final),
+                         (self.d(4, 30), self.d(4, 20), self.d(4, 27)))
+        self.assertEqual(i2.end_date, self.d(8, 31))
+        self.assertEqual(i3.end_date, self.d(9, 15))  # custom date kept
+        self.assertEqual(Payment.objects.filter(member=self.members["paid"]).count(), 1)
 
     # ----- pages -----
     def test_member_space_shows_installments(self):
