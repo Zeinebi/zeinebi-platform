@@ -136,6 +136,24 @@ class RoleAccessTests(TestCase):
             r = self.client.get(reverse("achievements"), {"y": 2027})
             self.assertEqual(len(r.context["items"]), 0)
 
+    def test_new_year_appears_everywhere_on_1_january(self):
+        import datetime
+        from unittest import mock
+        from .middleware import NewYearMiddleware
+        from .models import SubscriptionYear
+        NewYearMiddleware._checked = None
+        self.login("finance")
+        with mock.patch("django.utils.timezone.localdate", return_value=datetime.date(2027, 1, 1)):
+            html = self.client.get(reverse("finance")).content.decode()
+            self.assertTrue(SubscriptionYear.objects.filter(year=2027).exists())  # schedule created by itself
+            self.assertIn("y=2027", html)
+            for res in ("payments", "donations", "ledger"):
+                html = self.client.get(reverse("manage", args=[res])).content.decode()
+                self.assertIn('value="2027"', html, res)
+            self.assertIn("2027", self.client.get(reverse("schedule_admin")).content.decode())
+            self.assertIn('href="?y=2027"', self.client.get(reverse("achievements")).content.decode())
+        NewYearMiddleware._checked = None
+
     def test_manage_year_filter(self):
         from .seed_data import DONORS_2025, EXPENSE, INCOME
         sp = lambda n: f"{n:,}".replace(",", " ")

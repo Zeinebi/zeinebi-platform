@@ -88,11 +88,11 @@ def _ach_year(y):
 
 def _achievements_chart():
     from . import charts as ch
-    counts = {}
+    counts = dict.fromkeys(achievement_years(), 0)  # every year up to the current one
     for y in Achievement.objects.values_list("year", flat=True):
         yy = _ach_year(y)
         counts[yy] = counts.get(yy, 0) + 1
-    if not counts:
+    if not any(counts.values()):
         return ""
     ys = sorted(counts)
     return ch.bars(ys, [("المنجزات", [counts[y] for y in ys], ch.GOLD)], height=200, label="المنجزات حسب السنة",
@@ -629,7 +629,7 @@ def _stats_charts(today, month_rows, by_cat):
     exp = dict(LedgerEntry.objects.filter(kind="out").annotate(yy=ExtractYear("date")).values("yy")
                .annotate(s=Sum("amount")).values_list("yy", "s"))
     sub = dict(Payment.objects.values("year").annotate(s=Sum("amount")).values_list("year", "s"))
-    cyears = sorted(set(sub) | set(don) | set(exp))[-4:]
+    cyears = sorted(set(sub) | set(don) | set(exp) | {today.year})[-4:]
     ser = [("الاشتراكات", [sub.get(v, 0) for v in cyears], ch.BLUE),
            ("التبرعات", [don.get(v, 0) for v in cyears], ch.GOLD),
            ("المصاريف", [exp.get(v, 0) for v in cyears], ch.RED)]
@@ -706,7 +706,9 @@ def _shrink_image(field, max_side=1600):
 
 
 def _date_years(Model):
-    return [(str(d.year), str(d.year)) for d in Model.objects.dates("date", "year", order="DESC")]
+    """Years that have records, plus the current year (there from 1 January)."""
+    ys = {d.year for d in Model.objects.dates("date", "year")} | {timezone.localdate().year}
+    return [(str(y), str(y)) for y in sorted(ys, reverse=True)]
 
 
 RESOURCES = {
@@ -716,7 +718,8 @@ RESOURCES = {
         fields=["member", "year", "installments", "amount", "date", "note"], dates=["date"],
         search=["member__name", "note"],
         filters=[("year", "كل السنوات", lambda: [(str(y), str(y)) for y in
-                  sorted(set(Payment.objects.values_list("year", flat=True)), reverse=True)])],
+                  sorted(set(Payment.objects.values_list("year", flat=True)) | {timezone.localdate().year},
+                         reverse=True)])],
         queryset=lambda: Payment.all_objects.select_related("member", "recorded_by"),
         cancel_only=True,
         columns=[("الإيصال", lambda o: format_html('<a href="{}">{}</a>', reverse("receipt", args=[o.pk]), o.receipt_no), ""),

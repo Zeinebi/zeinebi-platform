@@ -3,6 +3,27 @@ from django.shortcuts import redirect
 from django.urls import reverse
 
 
+class NewYearMiddleware:
+    """On the first request of each day, make sure the current year exists where the site
+    needs it (the subscription schedule), even if the daily cron job is not set up."""
+    _checked = None
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        from django.utils import timezone
+        today = timezone.localdate()
+        if NewYearMiddleware._checked != today:
+            from . import subscriptions as subs
+            try:
+                subs.ensure_plans(today)
+                NewYearMiddleware._checked = today
+            except Exception:  # never block a page for this; retried on the next request
+                pass
+        return self.get_response(request)
+
+
 class ForcePasswordChangeMiddleware:
     """An account with a temporary password can only open the password page until it is changed."""
 
