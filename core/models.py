@@ -78,7 +78,7 @@ class Payment(models.Model):
     date = models.DateField("تاريخ الدفع", default=timezone.localdate)
     note = models.CharField("ملاحظة", max_length=200, blank=True)
     recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
-                                    on_delete=models.SET_NULL, editable=False, verbose_name="سجلها")
+                                    on_delete=models.SET_NULL, editable=False, verbose_name="المسجل")
     # a financial record is never deleted: a wrong entry is cancelled, with its reason
     cancelled = models.BooleanField("ملغاة", default=False, editable=False)
     cancel_reason = models.CharField("سبب الإلغاء", max_length=200, blank=True, editable=False)
@@ -148,7 +148,7 @@ class LedgerEntry(models.Model):
     note = models.TextField("تفاصيل", blank=True)
     carryover = models.BooleanField(
         "رصيد مرحل من السنة السابقة", default=False,
-        help_text="مدخول هو باقي ميزانية السنة السابقة: يحسب في سنته فقط، لا في مجموع كل السنوات (حتى لا يعد مرتين).")
+        help_text="مدخول يمثل باقي ميزانية السنة السابقة: يحسب في سنته فقط، ولا يدخل في مجموع كل السنوات حتى لا يحسب مرتين.")
 
     class Meta:
         verbose_name = "قيد مالي"
@@ -174,7 +174,7 @@ class Achievement(models.Model):
     text_fr = models.TextField("النص بالفرنسية", blank=True)
     order = models.PositiveIntegerField("الترتيب", default=0)
     image = models.ImageField("صورة", upload_to="achievements/", blank=True,
-                              help_text="اختيارية. تصغر تلقائيا عند الحفظ.")
+                              help_text="اختيارية، ويصغر حجمها تلقائيا عند الحفظ.")
 
     class Meta:
         verbose_name = "إنجاز"
@@ -189,7 +189,7 @@ class News(models.Model):
     title = models.CharField("العنوان", max_length=200)
     body = models.TextField("النص")
     is_public = models.BooleanField("علني", default=True,
-                                    help_text="غير مؤشر = إعلان داخلي يراه الأعضاء فقط")
+                                    help_text="إذا لم يحدد، يكون إعلانا داخليا لا يراه إلا الأعضاء.")
     published = models.BooleanField("منشور", default=True)
     created = models.DateTimeField("تاريخ النشر", default=timezone.now)
     author = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
@@ -215,8 +215,8 @@ class Message(models.Model):
     handled = models.BooleanField("تمت المعالجة", default=False)
 
     class Meta:
-        verbose_name = "رسالة / طلب انضمام"
-        verbose_name_plural = "الرسائل وطلبات الانضمام"
+        verbose_name = "رسالة"
+        verbose_name_plural = "الرسائل"
         ordering = ["handled", "-created"]
 
     def __str__(self):
@@ -288,12 +288,12 @@ class Installment(models.Model):
         from django.core.exceptions import ValidationError
         errors = {}
         if self.start_date and self.end_date and self.end_date < self.start_date:
-            errors["end_date"] = "نهاية فترة التسديد قبل بدايتها."
+            errors["end_date"] = "لا يمكن أن تسبق نهاية فترة التسديد بدايتها."
         if self.start_date:
             for f in ("reminder_first", "reminder_second", "reminder_final"):
                 d = getattr(self, f)
                 if d and d < self.start_date:
-                    errors[f] = "التذكير قبل بداية الدفعة."
+                    errors[f] = "لا يمكن أن يسبق التذكير بداية فترة الدفعة."
         seq = [d for d in (self.reminder_first, self.reminder_second, self.reminder_final) if d]
         if seq != sorted(seq):
             errors.setdefault("reminder_second", "يجب أن تكون التذكيرات بالترتيب: الأول ثم الثاني ثم الأخير.")

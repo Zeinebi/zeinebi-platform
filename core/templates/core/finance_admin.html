@@ -1,9 +1,9 @@
 {% extends "core/base.html" %}{% load core_extras %}
-{% block title %}تسيير الاشتراكات — {% endblock %}
+{% block title %}إدارة الاشتراكات — {% endblock %}
 {% block content %}<section><div class="wrap">
-  <div class="eyebrow">مسؤول المالية</div><h1 class="page">تسيير الاشتراكات — {{ year }}</h1>
+  <div class="eyebrow">مسؤول المالية</div><h1 class="page">إدارة الاشتراكات — {{ year }}</h1>
   <div class="grid g4" style="margin-bottom:18px">
-    <div class="card kpi in"><small>محصل {{ year }}</small><b>{{ tot_paid|money }}</b></div>
+    <div class="card kpi in"><small>المحصل في {{ year }}</small><b>{{ tot_paid|money }}</b></div>
     <div class="card kpi out"><small>متأخرات {{ year }}</small><b>{{ tot_arrears|money }}</b><span class="unit">{{ n_late }} من {{ n_all }} عضوا</span></div>
     <div class="card kpi in"><small>تبرعات {{ year }}</small><b>{{ donations_total|money }}</b></div>
     <div class="card kpi bal"><small>الرصيد العام</small><b>{{ balance|money }}</b></div>
@@ -30,7 +30,7 @@
         <thead><tr><th>الاسم</th><th class="num">الفئة</th><th class="num">الدفعات</th><th class="num">المدفوع</th><th class="num">المستحق</th><th>الحالة</th></tr></thead>
         <tbody>{% for r in rows %}<tr><td>{{ r.m.name }}</td><td class="num">{{ r.m.category|money }}</td><td class="num">{{ r.inst|num }}/{{ r.n_inst }}</td><td class="num">{{ r.paid|money }}</td><td class="num">{{ r.due|money }}</td>
           <td>{% if r.arrears %}<span class="pill no">متأخر {{ r.arrears|money }}</span>{% with "السلام عليكم "|add:r.m.name|add:"، نذكرك بتسديد اشتراكات مكتب شباب منظمة بلات للتكافل الاجتماعي والتنمية لسنة "|add:year_s|add:": المبلغ المتبقي "|add:r.arrears_s|add:" أوقية. شكرا لك." as txt %}{% wa_link r.m.phone txt as wa %}{% if wa %} <a class="wa no-print" href="{{ wa }}" target="_blank" rel="noopener">واتساب</a>{% endif %}{% endwith %}{% else %}<span class="pill ok">مسدد</span>{% endif %}</td></tr>
-        {% empty %}<tr><td colspan="6">لا نتائج.</td></tr>{% endfor %}</tbody>
+        {% empty %}<tr><td colspan="6">لا توجد نتائج.</td></tr>{% endfor %}</tbody>
       </table></div>
       {% include "core/_pagination.html" %}
     </div>

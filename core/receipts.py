@@ -173,7 +173,7 @@ def receipt_pdf(p):
         ("سنة الاشتراك", str(p.year)),
         ("عدد الدفعات", str(p.installments.normalize()).replace(".", ",")),
         ("تاريخ التسديد", p.date.strftime("%d/%m/%Y")),
-        ("سجلها", recorder),
+        ("المسجل", recorder),
     ]
     colw = (W - 2 * M - 6 * mm) / 2
     rowh = 12.5 * mm
@@ -227,7 +227,7 @@ def receipt_pdf(p):
     c.line(M, 17 * mm, W - M, 17 * mm)
     c.setFillColor(C(MUTED))
     c.setFont("Taj", 8.5)
-    c.drawCentredString(W / 2, 11.5 * mm, ar("إيصال صادر من منصة المكتب، ويمكن التحقق منه لدى مسؤول المالية."))
+    c.drawCentredString(W / 2, 11.5 * mm, ar("إيصال صادر عن منصة المكتب، ويمكن التحقق منه لدى مسؤول المالية."))
     c.setFont("Taj", 8)
     c.drawCentredString(W / 2, 6.5 * mm, f"zeinebi.pythonanywhere.com   ·   {timezone.localtime():%d/%m/%Y %H:%M}")
 

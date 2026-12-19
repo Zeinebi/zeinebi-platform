@@ -6,15 +6,15 @@
 
   <form class="toolbar" method="get">
     <select name="year" onchange="this.form.submit()">{% for y in years %}<option {% if y == year %}selected{% endif %}>{{ y }}</option>{% endfor %}</select>
-    <a class="btn line sm" href="{% url 'finance_admin' %}?year={{ year }}">تسيير الاشتراكات ←</a>
+    <a class="btn line sm" href="{% url 'finance_admin' %}?year={{ year }}">إدارة الاشتراكات ←</a>
   </form>
 
   {% if plan %}
   <div class="grid g4" style="margin-bottom:18px">
     <div class="card kpi in"><small>عدد الدفعات</small><b>{{ insts|length }}</b><span class="unit">في سنة {{ year }}</span></div>
     <div class="card kpi {% if plan.auto_reminders %}in{% else %}out{% endif %}"><small>التذكيرات التلقائية</small><b>{% if plan.auto_reminders %}مفعلة{% else %}موقوفة{% endif %}</b></div>
-    <div class="card kpi bal"><small>تذكيرات أنشئت</small><b>{{ n_reminders }}</b><span class="unit">لهذه السنة</span></div>
-    <div class="card kpi bal"><small>أرسلت إلى</small><b>{{ n_recipients }}</b><span class="unit">عضو (مجموع المعنيين عند الإنشاء)</span></div>
+    <div class="card kpi bal"><small>التذكيرات المنشأة</small><b>{{ n_reminders }}</b><span class="unit">لهذه السنة</span></div>
+    <div class="card kpi bal"><small>المعنيون بالتذكيرات</small><b>{{ n_recipients }}</b><span class="unit">مجموع الأعضاء المعنيين عند الإنشاء</span></div>
   </div>
 
   <div class="grid split">
@@ -61,7 +61,7 @@
         <thead><tr><th>التاريخ</th><th>الدفعة</th><th>النوع</th><th class="num">المعنيون عند الإنشاء</th><th class="num">لم يسددوا حتى الآن</th><th>الإعلان</th></tr></thead>
         <tbody>{% for r in log %}<tr><td>{{ r.created|date:"d/m/Y" }}</td><td>{{ r.installment.ordinal }}</td><td>{{ r.get_kind_display }}</td>
           <td class="num">{{ r.recipients }}</td><td class="num">{{ r.still_unpaid }}</td>
-          <td>{% if r.news %}{{ r.news.title }}{% if not r.news.published %} <span class="pill mid">غير منشور</span>{% endif %}{% else %}<span class="muted">حذف الإعلان</span>{% endif %}</td></tr>
+          <td>{% if r.news %}{{ r.news.title }}{% if not r.news.published %} <span class="pill mid">غير منشور</span>{% endif %}{% else %}<span class="muted">الإعلان محذوف</span>{% endif %}</td></tr>
         {% empty %}<tr><td colspan="6">لم ينشأ أي تذكير لهذه السنة بعد.</td></tr>{% endfor %}</tbody>
       </table></div>
     </div>

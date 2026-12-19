@@ -207,7 +207,7 @@ def dashboard(request):
 def my_space(request):
     m = getattr(request.user, "member", None)
     if m is None:
-        messages.info(request, "حسابك غير مرتبط بعضو. اطلب من المدير ربطه.")
+        messages.info(request, "حسابك غير مرتبط بأي عضو. اطلب من المدير ربطه.")
         return redirect("dashboard")
     form = ProfileForm(request.POST or None, instance=m)
     if request.method == "POST" and form.is_valid():
@@ -288,7 +288,7 @@ def finance_admin(request):
         p.recorded_by = request.user
         p.save()
         AuditLog.log(request.user, "تسجيل دفعة", p.member, f"{p.receipt_no} — {p.year} — {p.installments.normalize()} دفعة — {p.amount}")
-        messages.success(request, f"سجلت دفعة {p.member} بمبلغ {p.amount:,}".replace(",", " "))
+        messages.success(request, f"تم تسجيل دفعة العضو {p.member} بمبلغ {p.amount:,} أوقية.".replace(",", " "))
         return redirect(f"{request.path}?year={p.year}")
     rows = _subs_rows(year)
     q = request.GET.get("q", "").strip()
@@ -337,7 +337,7 @@ def members_admin(request):
             changed = ", ".join(form.changed_data)
             m = form.save()
             AuditLog.log(request.user, "تعديل عضو" if editing else "إضافة عضو", m.name, changed)
-            messages.success(request, f"{'عدل' if editing else 'أضيف'} العضو {m.name}.")
+            messages.success(request, f"{'تم تعديل بيانات العضو' if editing else 'تمت إضافة العضو'} {m.name}.")
             return redirect("members_admin")
     else:
         form = MemberForm(instance=editing)
@@ -422,7 +422,7 @@ def accounts_admin(request):
             if pw:
                 request.session["new_account"] = {"username": u.username, "password": pw, "new": True}
                 return redirect(f"{request.path}?edit={u.pk}")
-            messages.success(request, f"حفظ الحساب {u.username}.")
+            messages.success(request, f"تم حفظ الحساب {u.username}.")
             return redirect("accounts_admin")
     else:
         if editing:
@@ -610,7 +610,7 @@ def _stats_charts(today, month_rows, by_cat):
     segs = [("مسدد بالكامل", st["full"], ch.GREEN), ("مسدد جزئيا", st["partial"], ch.GOLD),
             ("لم يدفع شيئا", st["none"], ch.RED)]
     if st["nodue"]:
-        segs.append(("لا شيء مستحق بعد", st["nodue"], "#9aa7b3"))
+        segs.append(("لا مستحقات بعد", st["nodue"], "#9aa7b3"))
     rate = round(st["full"] * 100 / len(members)) if members else 0
     out["c_status"] = ch.donut(segs, f"{rate}%", "مسدد بالكامل", label="حالة الأعضاء", unit="عضو")
     out["c_hist"] = ch.bars(["لا متأخرات", "دفعة واحدة", "دفعتان", "3 دفعات", "4 أو أكثر"],
@@ -620,7 +620,7 @@ def _stats_charts(today, month_rows, by_cat):
     out["c_cat_n"] = ch.donut([(f"فئة {ch.fmt(c['category'])}", c["n"], ch.PALETTE[i]) for i, c in enumerate(cats)],
                               str(sum(c["n"] for c in cats)), "عضوا", label="الأعضاء حسب الفئة", size=170, unit="عضو")
     out["c_cat_amt"] = ch.donut([(f"فئة {ch.fmt(k)}", v, ch.PALETTE[i]) for i, (k, v) in enumerate(sorted(col_cat.items()))],
-                                ch.short(sum(col_cat.values())), f"محصل {y}", label="المحصل حسب الفئة", size=170,
+                                ch.short(sum(col_cat.values())), f"المحصل في {y}", label="المحصل حسب الفئة", size=170,
                                 unit="أوقية")
 
     # 3. year comparison: subscriptions / donations / expenses
@@ -714,7 +714,7 @@ def _date_years(Model):
 RESOURCES = {
     "payments": dict(
         model=Payment, title="دفعات الاشتراكات", eyebrow="مسؤول المالية", role=roles.FINANCE,
-        can_edit=roles.can_edit_finance, back=("تسيير الاشتراكات", "finance_admin"),
+        can_edit=roles.can_edit_finance, back=("إدارة الاشتراكات", "finance_admin"),
         fields=["member", "year", "installments", "amount", "date", "note"], dates=["date"],
         search=["member__name", "note"],
         filters=[("year", "كل السنوات", lambda: [(str(y), str(y)) for y in
@@ -728,7 +728,7 @@ RESOURCES = {
                  ("التاريخ", lambda o: o.date.strftime("%Y-%m-%d"), ""),
                  ("الحالة", lambda o: format_html('<span class="pill no" title="{}">ملغاة</span>', o.cancel_reason)
                   if o.cancelled else format_html('<span class="pill ok">{}</span>', "سارية"), ""),
-                 ("سجلها", lambda o: o.recorded_by.username if o.recorded_by else "—", "")],
+                 ("المسجل", lambda o: o.recorded_by.username if o.recorded_by else "—", "")],
         kpis=lambda qs: [("عدد الدفعات", qs.filter(cancelled=False).count(), "in", ""),
                          ("مجموع المبالغ", _m(_sum(qs.filter(cancelled=False))), "in", "أوقية قديمة"),
                          ("دفعات ملغاة", qs.filter(cancelled=True).count(), "out", "تبقى في السجل ولا تحتسب")],
@@ -824,14 +824,14 @@ def manage(request, res):
             editing.cancel(request.user, reason)
             AuditLog.log(request.user, "إلغاء دفعة", editing.member,
                          f"{editing.receipt_no} — {editing.amount} — السبب: {reason}")
-            messages.success(request, "ألغيت الدفعة. تبقى في السجل مع سبب الإلغاء ولا تحتسب.")
+            messages.success(request, "تم إلغاء الدفعة، وهي تبقى في السجل مع سبب الإلغاء ولا تحتسب.")
             return redirect("manage", res=res)
         if request.POST.get("action") == "delete" and editing and not cfg.get("cancel_only"):
             AuditLog.log(request.user, f"حذف من {cfg['title']}", editing,
                          "؛ ".join(f"{Model._meta.get_field(f).verbose_name}: {getattr(editing, f)}"
                                    for f in cfg["fields"] if f != "image"))
             editing.delete()
-            messages.success(request, "حذف العنصر.")
+            messages.success(request, "تم حذف العنصر.")
             return redirect("manage", res=res)
         form = Form(request.POST, request.FILES, instance=editing)
         if form.is_valid():
@@ -841,7 +841,7 @@ def manage(request, res):
                 cfg["before_save"](obj, request.user)
             obj.save()
             AuditLog.log(request.user, f"{'تعديل' if editing else 'إضافة'} — {cfg['title']}", obj, changed)
-            messages.success(request, "حفظت التعديلات." if editing else "أضيف العنصر.")
+            messages.success(request, "تم حفظ التعديلات." if editing else "تمت إضافة العنصر.")
             return redirect("manage", res=res)
     else:
         form = Form(instance=editing)
@@ -907,7 +907,7 @@ def schedule_admin(request):
                 messages.info(request, f"جدول سنة {new_year} موجود مسبقا.")
             else:
                 subs.create_plan(new_year, count)
-                messages.success(request, f"أنشئ جدول اشتراكات {new_year}. راجع التواريخ والمبالغ ثم احفظ.")
+                messages.success(request, f"تم إنشاء جدول اشتراكات {new_year}. راجع التواريخ والمبالغ ثم احفظها.")
             return redirect(f"{request.path}?year={new_year}")
         if plan is None:
             raise Http404
@@ -916,7 +916,7 @@ def schedule_admin(request):
             plan.save(update_fields=["auto_reminders"])
             try:
                 subs.set_installment_count(plan, int(request.POST.get("count") or plan.installments.count()))
-                messages.success(request, "حفظت إعدادات السنة.")
+                messages.success(request, "تم حفظ إعدادات السنة.")
             except ValueError as e:
                 messages.error(request, str(e))
             return redirect(here)
@@ -924,12 +924,12 @@ def schedule_admin(request):
             formset = InstFormSet(request.POST, queryset=plan.installments.all())
             if formset.is_valid():
                 formset.save()
-                messages.success(request, "حفظت تواريخ الدفعات ومبالغها.")
+                messages.success(request, "تم حفظ تواريخ الدفعات ومبالغها.")
                 return redirect(here)
-            messages.error(request, "يوجد خطأ في بعض التواريخ، راجع الحقول المؤشرة.")
+            messages.error(request, "يوجد خطأ في بعض التواريخ، راجع الحقول المشار إليها.")
         elif action == "run":
             created = subs.run_reminders(today)
-            messages.success(request, f"تم الفحص: أنشئ {len(created)} تذكير." if created
+            messages.success(request, f"تم الفحص: عدد التذكيرات المنشأة {len(created)}." if created
                              else "تم الفحص: لا يوجد تذكير مستحق اليوم.")
             return redirect(here)
         else:
@@ -1029,13 +1029,13 @@ def password_request(request):
         key = f"pwreq-{request.META.get('REMOTE_ADDR', '')}"
         from django.core.cache import cache
         if cache.get(key, 0) >= 3:
-            messages.error(request, "أرسلت عدة طلبات. انتظر قليلا أو تواصل مع المدير مباشرة.")
+            messages.error(request, "لقد أرسلت عدة طلبات. انتظر قليلا أو تواصل مع المدير مباشرة.")
             return redirect("password_request")
         cache.set(key, cache.get(key, 0) + 1, 3600)
         Message.objects.create(kind=Message.RESET, name=d["name"], phone=d["phone"],
                                body=f"طلب كلمة مرور جديدة للحساب [{d['username']}]."
                                     + (f"\n{d['note']}" if d["note"] else ""))
-        messages.success(request, "وصل طلبك إلى المدير. سيعطيك كلمة مرور مؤقتة جديدة بعد التأكد من هويتك.")
+        messages.success(request, "وصل طلبك إلى المدير، وسيمنحك كلمة مرور مؤقتة جديدة بعد التحقق من هويتك.")
         return redirect("login")
     return render(request, "core/password_request.html", {"form": form})
 

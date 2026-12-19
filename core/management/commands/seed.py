@@ -27,7 +27,7 @@ ACHIEVEMENTS = [
     ("both", "تنظيم السقاية للمسابقات الوطنية ببلدية الغائرة لسنتي 2025 و2026.", "Ravitaillement des examens nationaux à El Ghaira (2025 et 2026)."),
     ("2025", "حفل تكريم مشترك مع النادي الثقافي والرياضي لشباب قرية نودر في وادي نودر – النسخة الأولى.", "Cérémonie conjointe avec le club de Noudar – 1re édition."),
     ("2026", "حفل تكريم مشترك مع النادي الثقافي والرياضي لشباب قرية نودر في وادي نودر – النسخة الثانية.", "Cérémonie conjointe avec le club de Noudar – 2e édition."),
-    ("both", "تنفيذ الأعمال الخيرية للمنظمة: توزيعات مالية وسلات غذائية وماكينات خياطة وأضاحي بانواكشوط والغائرة ونودر.", "Actions caritatives à Nouakchott, El Ghaira et Noudar."),
+    ("both", "تنفيذ الأعمال الخيرية للمنظمة: توزيعات مالية وسلال غذائية وماكينات خياطة وأضاحي بانواكشوط والغائرة ونودر.", "Actions caritatives à Nouakchott, El Ghaira et Noudar."),
     ("2025", "تنظيم الأعمال الميدانية للقافلة الصحية متعددة التخصصات ببلدية الغائرة.", "Caravane médicale pluridisciplinaire à El Ghaira."),
     ("2026", "تنظيم الأعمال الميدانية للقافلة الصحية لطب وجراحة العيون ببلدية الغائرة.", "Caravane d'ophtalmologie à El Ghaira."),
     ("2025", "المشاركة في اجتماع أنودر لسنة 2025.", "Participation à la réunion d'Anoudar 2025."),

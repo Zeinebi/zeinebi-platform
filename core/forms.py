@@ -36,13 +36,13 @@ class AccountForm(forms.Form):
                     (CULTURE, CULTURE), (ORGANIZATION, ORGANIZATION), (RELATIONS, RELATIONS), (ADMIN, "المدير")]
 
     username = forms.RegexField(label="اسم المستخدم", max_length=150, regex=r"^[A-Za-z0-9_.-]+$",
-                                error_messages={"invalid": "حروف لاتينية وأرقام و . _ - فقط."},
+                                error_messages={"invalid": "يسمح بالحروف اللاتينية والأرقام والرموز (. _ -) فقط."},
                                 widget=forms.TextInput(attrs={"dir": "ltr", "autocomplete": "off"}))
     full_name = forms.CharField(label="الاسم الكامل", max_length=150)
     role = forms.ChoiceField(label="الدور", choices=ROLE_CHOICES)
-    member = forms.ModelChoiceField(label="مربوط بالعضو", queryset=Member.objects.none(), required=False,
+    member = forms.ModelChoiceField(label="العضو المرتبط", queryset=Member.objects.none(), required=False,
                                     empty_label="— بدون —",
-                                    help_text="لكي يرى صاحب الحساب اشتراكاته في «فضائي».")
+                                    help_text="ليتمكن صاحب الحساب من الاطلاع على اشتراكاته في صفحة «فضائي».")
     is_active = forms.BooleanField(label="الحساب مفعل", required=False, initial=True)
 
     def __init__(self, *a, user=None, **kw):
@@ -60,7 +60,7 @@ class AccountForm(forms.Form):
         from django.contrib.auth.models import User
         name = self.cleaned_data["username"]
         if self.user is None and User.objects.filter(username__iexact=name).exists():
-            raise forms.ValidationError("اسم المستخدم مستعمل.")
+            raise forms.ValidationError("اسم المستخدم هذا مستخدم من قبل.")
         return name
 
 

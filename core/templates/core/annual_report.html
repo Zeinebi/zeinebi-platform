@@ -3,13 +3,13 @@
 {% block content %}<section class="report"><div class="wrap">
   <div class="no-print toolbar">
     <a class="btn line sm" href="{% url 'stats' %}">→ الإحصائيات</a>
-    <button type="button" class="btn blue sm" onclick="print()">🖨 طباعة / حفظ PDF</button>
+    <button type="button" class="btn blue sm" onclick="print()">🖨 طباعة / حفظ بصيغة PDF</button>
   </div>
   <div class="report-head">
     <img src="{% static_logo %}" alt="" class="report-logo">
     <div><div class="eyebrow">مكتب شباب منظمة بلات للتكافل الاجتماعي والتنمية</div>
       <h1 class="page" style="margin:4px 0">التقرير المالي لسنة {{ year }}</h1>
-      <p class="muted" style="margin:0">أعد في {{ now|date:"d/m/Y" }} من بيانات المنصة.</p></div>
+      <p class="muted" style="margin:0">تاريخ الإعداد: {{ now|date:"d/m/Y" }}، من بيانات المنصة.</p></div>
   </div>
 
   <div class="grid g4" style="margin:18px 0">

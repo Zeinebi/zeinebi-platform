@@ -297,7 +297,7 @@ class ManagementPagesTests(TestCase):
     def test_duplicate_username_and_self_demotion_refused(self):
         self.login("admin")
         r = self.client.post(reverse("accounts_admin"), {"username": "finance", "full_name": "x", "role": "عضو"})
-        self.assertContains(r, "اسم المستخدم مستعمل")
+        self.assertContains(r, "اسم المستخدم هذا مستخدم من قبل")
         me = User.objects.get(username="admin")
         self.client.post(reverse("accounts_admin"), {"id": me.pk, "username": "admin", "full_name": "x",
                                                       "role": "عضو", "is_active": "on"})

@@ -180,7 +180,7 @@ def run_reminders(today=None, log=None):
     today = today or timezone.localdate()
     log = log or (lambda msg: None)
     for plan in ensure_plans(today):
-        log(f"أنشئ جدول اشتراكات {plan.year} بالإعدادات الافتراضية.")
+        log(f"تم إنشاء جدول اشتراكات {plan.year} بالإعدادات الافتراضية.")
     created = []
     for plan in SubscriptionYear.objects.filter(auto_reminders=True).prefetch_related("installments"):
         for inst in plan.installments.all():

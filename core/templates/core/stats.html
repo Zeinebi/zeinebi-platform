@@ -15,18 +15,18 @@
     <div class="card chart-card"><h3>حالة الأعضاء في {{ chart_year }}</h3>
       <p class="muted">الأعضاء النشطون حسب ما سددوه من المستحق عليهم حتى اليوم.</p>{{ c_status }}</div>
     <div class="card chart-card"><h3>توزيع المتأخرات</h3>
-      <p class="muted">كم عضوا متأخرا بدفعة، أو دفعتين، أو أكثر (كل السنوات). المتأخرون: <b>{{ hist_late }}</b>.</p>{{ c_hist }}</div>
+      <p class="muted">عدد الأعضاء المتأخرين بدفعة واحدة أو دفعتين أو أكثر، في كل السنوات. المتأخرون: <b>{{ hist_late }}</b>.</p>{{ c_hist }}</div>
     <div class="card chart-card"><h3>مقارنة السنوات</h3>
       <p class="muted">الاشتراكات والتبرعات والمصاريف لكل سنة.</p>{{ c_years_legend }}{{ c_years }}</div>
     <div class="card chart-card"><h3>الفئات</h3>
       <p class="muted">عدد الأعضاء في كل فئة، ونصيب كل فئة من المحصل في {{ chart_year }}.</p>
       <div class="two-donuts">{{ c_cat_n }}{{ c_cat_amt }}</div></div>
     <div class="card chart-card"><h3>المصاريف حسب البند</h3>
-      <p class="muted">أين يصرف مال المكتب.</p>
+      <p class="muted">أوجه صرف أموال المكتب.</p>
       <div class="bars">{% for r in exp_items %}<div class="bar-row"><span>{{ r.label }}</span><div class="bar-track"><div class="bar-fill out" style="width:{{ r.pct }}%"></div></div><span class="v">{{ r.s|money }}</span></div>
-      {% empty %}<p class="muted">لا مصاريف مسجلة.</p>{% endfor %}</div></div>
+      {% empty %}<p class="muted">لا توجد مصاريف مسجلة.</p>{% endfor %}</div></div>
     <div class="card chart-card"><h3>تطور الصافي — آخر 12 شهرا</h3>
-      <p class="muted">الاشتراكات والتبرعات ناقص المصاريف، متراكمة شهرا بعد شهر.</p>{{ c_net }}</div>
+      <p class="muted">الاشتراكات والتبرعات بعد خصم المصاريف، متراكمة شهرا بعد شهر.</p>{{ c_net }}</div>
     <div class="card chart-card"><h3>أثر التذكيرات</h3>
       {% if c_rem %}<p class="muted">لكل تذكير: عدد من وجه إليهم، وعدد من سدد خلال 14 يوما بعده. (د1 = الدفعة الأولى)</p>{{ c_rem_legend }}{{ c_rem }}
       {% else %}<p class="muted">لم ينشر أي تذكير بعد. سيظهر الرسم بعد أول تذكير تلقائي.</p>{% endif %}</div>
@@ -41,13 +41,13 @@
         {% empty %}<tr><td colspan="3">لا توجد دفعات بدأت بعد.</td></tr>{% endfor %}</tbody></table></div>
 
       <h2 style="margin-top:22px">الاشتراكات حسب السنة</h2>
-      <div class="tablebox"><table><thead><tr><th>السنة</th><th class="num">أعضاء دفعوا</th><th>نسبة الأعضاء</th><th class="num">مجموع الاشتراكات</th></tr></thead>
+      <div class="tablebox"><table><thead><tr><th>السنة</th><th class="num">الأعضاء الذين سددوا</th><th>نسبة الأعضاء</th><th class="num">مجموع الاشتراكات</th></tr></thead>
         <tbody>{% for r in by_year %}<tr><td>{{ r.year }}</td><td class="num">{{ r.n }}</td>
           <td><div class="rate"><div class="bar-track"><div class="bar-fill" style="width:{{ r.rate }}%"></div></div><b>{{ r.rate }}٪</b></div></td>
           <td class="num">{{ r.total|money }}</td></tr>{% endfor %}</tbody></table></div>
 
       <div class="card" style="margin-top:22px"><h3>التقرير المالي السنوي</h3>
-        <p class="muted" style="font-size:.9rem">تقرير جاهز للطباعة أو الحفظ PDF، يعرض في الجمعية العامة.</p>
+        <p class="muted" style="font-size:.9rem">تقرير جاهز للطباعة أو للحفظ بصيغة PDF، يعرض في الجمعية العامة.</p>
         <p style="display:flex;gap:8px;flex-wrap:wrap">{% for y in report_years %}<a class="btn line sm" href="{% url 'annual_report' y %}">تقرير {{ y }}</a>{% endfor %}</p></div>
     </div>
     <div>

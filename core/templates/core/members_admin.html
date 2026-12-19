@@ -1,7 +1,7 @@
 {% extends "core/base.html" %}{% load core_extras %}
 {% block title %}الأعضاء — {% endblock %}
 {% block content %}<section><div class="wrap">
-  <div class="eyebrow">المدير</div><h1 class="page">تسيير الأعضاء</h1>
+  <div class="eyebrow">المدير</div><h1 class="page">إدارة الأعضاء</h1>
   <div class="grid g4" style="margin-bottom:18px">
     <div class="card kpi in"><small>كل الأعضاء</small><b>{{ n_all }}</b><span class="unit">{{ n_active }} نشط</span></div>
     <div class="card kpi bal"><small>فئة 1000</small><b>{{ n_1000 }}</b><span class="unit">أوقية / شهر</span></div>
@@ -25,7 +25,7 @@
         <button class="btn line sm">بحث</button>
       </form>
       <div class="tablebox"><table>
-        <thead><tr><th>الاسم</th><th>الهاتف</th><th class="num">الفئة</th><th>الحساب</th><th class="num">مدفوع {{ year }}</th><th>الحالة</th><th></th></tr></thead>
+        <thead><tr><th>الاسم</th><th>الهاتف</th><th class="num">الفئة</th><th>الحساب</th><th class="num">المدفوع في {{ year }}</th><th>الحالة</th><th></th></tr></thead>
         <tbody>{% for r in rows %}<tr{% if editing and editing.pk == r.m.pk %} class="row-on"{% endif %}>
           <td>{{ r.m.name }}</td>
           <td><bdi dir="ltr">{{ r.m.phone|default:"—" }}</bdi></td>
@@ -34,7 +34,7 @@
           <td class="num">{{ r.paid|money }}</td>
           <td>{% if not r.m.active %}<span class="pill brown">موقوف</span>{% elif r.arrears %}<span class="pill no">متأخر {{ r.arrears|money }}</span>{% else %}<span class="pill ok">مسدد</span>{% endif %}</td>
           <td><a class="btn line sm" href="?{{ qs }}edit={{ r.m.pk }}{% if page.number > 1 %}&page={{ page.number }}{% endif %}">تعديل</a></td>
-        </tr>{% empty %}<tr><td colspan="7">لا نتائج.</td></tr>{% endfor %}</tbody>
+        </tr>{% empty %}<tr><td colspan="7">لا توجد نتائج.</td></tr>{% endfor %}</tbody>
       </table></div>
       {% include "core/_pagination.html" %}
     </div>
@@ -51,11 +51,11 @@
         </form>
       </div>
       {% if editing %}<div class="card" style="margin-top:18px"><h3>حساب الدخول</h3>
-        {% if editing.user %}<p>مربوط بالحساب <b dir="ltr">{{ editing.user.username }}</b>.</p><p style="margin-top:10px"><a href="{% url 'accounts_admin' %}?edit={{ editing.user.pk }}">تعديل الحساب ←</a></p>
+        {% if editing.user %}<p>مرتبط بالحساب <b dir="ltr">{{ editing.user.username }}</b>.</p><p style="margin-top:10px"><a href="{% url 'accounts_admin' %}?edit={{ editing.user.pk }}">تعديل الحساب ←</a></p>
         {% else %}<p>ليس لهذا العضو حساب دخول.</p><p style="margin-top:10px"><a href="{% url 'accounts_admin' %}">إنشاء حساب له ←</a></p>{% endif %}
       </div>{% endif %}
       <div class="card" style="margin-top:18px"><span class="pill mid">ملاحظة</span>
-        <p style="margin-top:8px">إيقاف العضو يحفظ سجله ودفعاته، ويخرجه من حساب المتأخرات.</p></div>
+        <p style="margin-top:8px">إيقاف العضو يحفظ سجله ودفعاته، ويستثنيه من احتساب المتأخرات.</p></div>
     </div>
   </div>
 </div></section>{% endblock %}

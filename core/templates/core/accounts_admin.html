@@ -19,25 +19,25 @@
         <button class="btn line sm">بحث</button>
       </form>
       <div class="tablebox"><table>
-        <thead><tr><th>الحساب</th><th>الدور</th><th>مربوط بالعضو</th><th>الحالة</th><th></th></tr></thead>
+        <thead><tr><th>الحساب</th><th>الدور</th><th>العضو المرتبط</th><th>الحالة</th><th></th></tr></thead>
         <tbody>{% for r in rows %}<tr{% if editing and editing.pk == r.u.pk %} class="row-on"{% endif %}>
           <td><b dir="ltr">{{ r.u.username }}</b>{% if r.u.get_full_name %}<small class="sub">{{ r.u.get_full_name }}</small>{% endif %}</td>
           <td>{% if r.role == 'المدير' or r.role == 'مشرف تقني' %}<span class="pill no">{{ r.role }}</span>{% elif r.role == 'مسؤول المالية' %}<span class="pill mid">{{ r.role }}</span>{% elif r.role == 'مسؤول الإعلام' %}<span class="pill brown">{{ r.role }}</span>{% elif r.role in bureau_posts %}<span class="pill post">{{ r.role }}</span>{% elif r.role %}<span class="pill ok">{{ r.role }}</span>{% else %}—{% endif %}</td>
           <td>{{ r.member.name|default:"—" }}</td>
           <td>{% if r.u.is_active %}<span class="pill ok">مفعل</span>{% else %}<span class="pill brown">موقوف</span>{% endif %}<small class="sub">{% if r.u.last_login %}آخر دخول {{ r.u.last_login|date:"Y-m-d" }}{% else %}لم يدخل بعد{% endif %}</small></td>
           <td>{% if not r.u.is_superuser or user.is_superuser %}<a class="btn line sm" href="?{{ qs }}edit={{ r.u.pk }}">تعديل</a>{% endif %}</td>
-        </tr>{% empty %}<tr><td colspan="5">لا نتائج.</td></tr>{% endfor %}</tbody>
+        </tr>{% empty %}<tr><td colspan="5">لا توجد نتائج.</td></tr>{% endfor %}</tbody>
       </table></div>
       {% include "core/_pagination.html" %}
     </div>
     <div>
       {% if new_account %}<div class="card pw-card">
-        <h3>{% if new_account.new %}أنشئ الحساب{% else %}كلمة مرور جديدة{% endif %}</h3>
-        <p>سلم هذه المعلومات لصاحب الحساب، فهي <b>لن تظهر مرة أخرى</b>:</p>
+        <h3>{% if new_account.new %}تم إنشاء الحساب{% else %}كلمة مرور جديدة{% endif %}</h3>
+        <p>سلم هذه المعلومات إلى صاحب الحساب، فهي <b>لن تظهر مرة أخرى</b>:</p>
         <dl><dt>الرابط</dt><dd dir="ltr">{{ request.scheme }}://{{ request.get_host }}{% url 'login' %}</dd>
             <dt>اسم المستخدم</dt><dd dir="ltr">{{ new_account.username }}</dd>
             <dt>كلمة المرور المؤقتة</dt><dd dir="ltr" class="pw">{{ new_account.password }}</dd></dl>
-        <p class="muted">يطلب منه تغييرها عند أول دخول من «تغيير كلمة المرور».</p>
+        <p class="muted">سيطلب منه تغييرها عند أول دخول، من صفحة «تغيير كلمة المرور».</p>
       </div>{% endif %}
       <div class="card"{% if new_account %} style="margin-top:18px"{% endif %}>
         {% if editing %}<h3>تعديل الحساب: <span dir="ltr">{{ editing.username }}</span></h3>{% else %}<h3>إنشاء حساب</h3>{% endif %}
@@ -50,17 +50,17 @@
             {% if editing %}<a class="btn line" href="{% url 'accounts_admin' %}">إلغاء</a>{% endif %}
           </div>
         </form>
-        {% if editing %}<form method="post" action="{% url 'accounts_admin' %}" class="reset-form" onsubmit="return confirm('توليد كلمة مرور مؤقتة جديدة لهذا الحساب؟ ستتوقف كلمة المرور الحالية.')">{% csrf_token %}
+        {% if editing %}<form method="post" action="{% url 'accounts_admin' %}" class="reset-form" onsubmit="return confirm('توليد كلمة مرور مؤقتة جديدة لهذا الحساب؟ ستلغى كلمة المرور الحالية.')">{% csrf_token %}
           <input type="hidden" name="id" value="{{ editing.pk }}"><input type="hidden" name="action" value="reset">
           <button class="btn line sm">🔑 إعادة تعيين كلمة المرور</button>
         </form>{% endif %}
       </div>
       <div class="card" style="margin-top:18px"><h3>الأدوار</h3>
         <ul class="role-help">
-          <li><span class="pill ok">عضو</span> فضائي: اشتراكاتي والإعلانات الداخلية.</li>
+          <li><span class="pill ok">عضو</span> صفحة «فضائي»: الاشتراكات والإعلانات الداخلية.</li>
           <li><span class="pill mid">مسؤول المالية</span> تسجيل الدفعات والتبرعات والحسابات.</li>
           <li><span class="pill brown">مسؤول الإعلام</span> الأخبار والمنجزات والرسائل.</li>
-          <li><span class="pill no">المدير</span> كل شيء، والمالية للاطلاع فقط.</li>
+          <li><span class="pill no">المدير</span> صلاحيات كاملة، مع الاطلاع على المالية دون تعديلها.</li>
         </ul></div>
     </div>
   </div>

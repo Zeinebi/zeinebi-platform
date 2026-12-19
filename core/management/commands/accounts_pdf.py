@@ -98,7 +98,7 @@ class Command(BaseCommand):
             c.setFont("Ar", 9)
             c.setFillColor(colors.HexColor("#842029"))
             c.drawRightString(W - M, H - M - 11 * mm, ar(
-                "سري: سلم كل عضو سطره فقط، ويغير كلمة المرور عند أول دخول. أتلف هذه الورقة بعد التوزيع."))
+                "سري: سلم كل عضو السطر الخاص به فقط، وعليه تغيير كلمة المرور عند أول دخول. أتلف هذه الورقة بعد التوزيع."))
             c.setFillColor(colors.grey)
             c.drawString(M, H - M - 4 * mm, f"{SITE}   —   {page}")
             y = H - M - 20 * mm

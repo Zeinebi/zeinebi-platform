@@ -21,7 +21,7 @@
         <tbody>{% for r in rows %}<tr{% if editing and editing.pk == r.id %} class="row-on"{% endif %}>
           {% for value, cls in r.cells %}<td{% if cls %} class="{{ cls }}"{% endif %}>{{ value }}</td>{% endfor %}
           {% if can_edit %}<td><a class="btn line sm" href="?{{ qs }}edit={{ r.id }}{% if page.number > 1 %}&page={{ page.number }}{% endif %}">تعديل</a></td>{% endif %}
-        </tr>{% empty %}<tr><td colspan="{{ headers|length|add:1 }}">لا نتائج.</td></tr>{% endfor %}</tbody>
+        </tr>{% empty %}<tr><td colspan="{{ headers|length|add:1 }}">لا توجد نتائج.</td></tr>{% endfor %}</tbody>
       </table></div>
       {% include "core/_pagination.html" %}
     </div>
