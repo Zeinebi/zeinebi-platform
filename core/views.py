@@ -113,7 +113,10 @@ def about(request):
 
 def achievements(request):
     y = request.GET.get("y", "all")
-    qs = Achievement.objects.all()
+    from django.db.models import Case, Value, When
+    # newest year first ("both" counts as 2026), then the office's own order
+    qs = Achievement.objects.annotate(sort_year=Case(When(year="both", then=Value("2026")), default="year")) \
+        .order_by("-sort_year", "order", "id")
     if y == "2025":
         qs = qs.filter(year="2025")
     elif y == "2026":

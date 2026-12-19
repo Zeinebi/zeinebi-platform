@@ -117,6 +117,11 @@ class RoleAccessTests(TestCase):
         for total in (sp(income), sp(expense), sp(income - expense)):
             self.assertIn(total, html)
 
+    def test_achievements_newest_year_first(self):
+        years = [a.year for a in self.client.get(reverse("achievements")).context["items"]]
+        keys = ["2026" if y == "both" else y for y in years]
+        self.assertEqual(keys, sorted(keys, reverse=True))
+
     def test_manage_year_filter(self):
         from .seed_data import DONORS_2025, EXPENSE, INCOME
         sp = lambda n: f"{n:,}".replace(",", " ")
