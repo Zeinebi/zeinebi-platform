@@ -27,8 +27,16 @@ GOALS = [
 ]
 
 
+def _ledger_all_years(qs=None):
+    """All entries, without the carry-overs that repeat an earlier year's balance
+    (only the first year's opening balance is real money coming in)."""
+    qs = LedgerEntry.objects.all() if qs is None else qs
+    first = LedgerEntry.objects.order_by("date").values_list("date", flat=True).first()
+    return qs.exclude(carryover=True, date__year__gt=first.year) if first else qs
+
+
 def _ledger(year=None):
-    qs = LedgerEntry.objects.filter(date__year=year) if year else LedgerEntry.objects.all()
+    qs = LedgerEntry.objects.filter(date__year=year) if year else _ledger_all_years()
     rows = {k: list(qs.filter(kind=k).order_by("-amount")) for k in ("in", "out")}
     tin = sum(r.amount for r in rows["in"])
     tout = sum(r.amount for r in rows["out"])
@@ -738,16 +746,17 @@ RESOURCES = {
     "ledger": dict(
         model=LedgerEntry, title="المداخيل والمصاريف", eyebrow="مسؤول المالية", role=roles.FINANCE,
         can_edit=roles.can_edit_finance,
-        fields=["kind", "label", "amount", "date", "note"], dates=["date"],
+        fields=["kind", "label", "amount", "date", "carryover", "note"], dates=["date"],
         search=["label", "note"],
         filters=[("kind", "كل البنود", lambda: LedgerEntry.KIND_CHOICES)],
         columns=[("البند", lambda o: o.label, ""),
                  ("النوع", lambda o: format_html('<span class="pill {}">{}</span>',
                                                 "ok" if o.kind == LedgerEntry.INCOME else "no", o.get_kind_display()), ""),
                  ("المبلغ", lambda o: _m(o.amount), "num"), ("التاريخ", lambda o: o.date.strftime("%Y-%m-%d"), "")],
-        kpis=lambda qs: [("المداخيل", _m(_sum(qs.filter(kind=LedgerEntry.INCOME))), "in", "أوقية قديمة"),
+        kpis=lambda qs: [("المداخيل", _m(_sum(_ledger_all_years(qs).filter(kind=LedgerEntry.INCOME))), "in", "أوقية قديمة"),
                          ("المصاريف", _m(_sum(qs.filter(kind=LedgerEntry.EXPENSE))), "out", "أوقية قديمة"),
-                         ("الرصيد", _m(_sum(qs.filter(kind=LedgerEntry.INCOME)) - _sum(qs.filter(kind=LedgerEntry.EXPENSE))), "bal", "أوقية قديمة")],
+                         ("الرصيد", _m(_sum(_ledger_all_years(qs).filter(kind=LedgerEntry.INCOME))
+                                       - _sum(qs.filter(kind=LedgerEntry.EXPENSE))), "bal", "أوقية قديمة")],
     ),
     "news": dict(
         model=News, title="الأخبار والإعلانات", eyebrow="مسؤول الإعلام", role=roles.MEDIA,

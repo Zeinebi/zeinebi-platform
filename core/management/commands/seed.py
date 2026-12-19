@@ -13,6 +13,7 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 
 from core import roles
+from core import report_2025
 from core.models import Achievement, Donation, LedgerEntry, Member, Message, News, Payment
 
 D = dt.date
@@ -96,9 +97,11 @@ class Command(BaseCommand):
             Donation.objects.create(donor_name=name, member=members.get(norm(name)), amount=amount,
                                     date=D(2026, 10, 25))
         for label, amount in INCOME:
-            LedgerEntry.objects.create(kind=LedgerEntry.INCOME, label=label, amount=amount, date=D(2026, 10, 25))
+            LedgerEntry.objects.create(kind=LedgerEntry.INCOME, label=label, amount=amount, date=D(2026, 10, 25),
+                                       carryover=report_2025.is_carryover(label))
         for label, amount in EXPENSE:
             LedgerEntry.objects.create(kind=LedgerEntry.EXPENSE, label=label, amount=amount, date=D(2026, 10, 25))
+        report_2025.load()
         for i, (y, ar, fr) in enumerate(ACHIEVEMENTS):
             Achievement.objects.create(year=y, text=ar, text_fr=fr, order=i)
         News.objects.create(title="إطلاق منصة مكتب شباب منظمة بلات للتكافل الاجتماعي والتنمية",

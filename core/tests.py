@@ -5,7 +5,7 @@ from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
 
-from .models import Member, Payment
+from .models import Donation, Member, Payment
 from .seed_data import TEST_MEMBER
 
 
@@ -112,10 +112,31 @@ class RoleAccessTests(TestCase):
         self.assertEqual(sum(p.amount for p in Payment.objects.filter(year=2026)),
                          sum(cat * 4 * n for _, cat, n in SUBS_2026))
         self.login("member")
-        html = self.client.get(reverse("finance")).content.decode()
+        html = self.client.get(reverse("finance"), {"y": 2026}).content.decode()
         income, expense = sum(a for _, a in INCOME), sum(a for _, a in EXPENSE)
         for total in (sp(income), sp(expense), sp(income - expense)):
             self.assertIn(total, html)
+
+    def test_report_2025_and_all_years(self):
+        from .report_2025 import is_carryover
+        from .seed_data import DONORS_2025, EXPENSE, EXPENSE_2025, INCOME, INCOME_2025
+        sp = lambda n: f"{n:,}".replace(",", " ")
+        self.login("member")
+        html = self.client.get(reverse("finance"), {"y": 2025}).content.decode()
+        i25, o25 = sum(a for _, a in INCOME_2025), sum(a for _, a in EXPENSE_2025)
+        for total in (sp(i25), sp(o25), sp(i25 - o25)):
+            self.assertIn(total, html)
+        self.assertEqual(sum(d.amount for d in Donation.objects.filter(date__year=2025)),
+                         sum(a for _, a in DONORS_2025))
+        # all years: the 2026 opening balance repeats 2025's leftover, so it is not added again
+        html = self.client.get(reverse("finance")).content.decode()
+        inc = i25 + sum(a for lbl, a in INCOME if not is_carryover(lbl))
+        out = o25 + sum(a for _, a in EXPENSE)
+        for total in (sp(inc), sp(out), sp(inc - out)):
+            self.assertIn(total, html)
+        # running the import again adds nothing
+        from . import report_2025
+        self.assertEqual(report_2025.load(), {"ledger": 0, "donations": 0})
 
     def test_two_year_achievements_count_for_2026(self):
         from .models import Achievement
@@ -142,7 +163,10 @@ class RoleAccessTests(TestCase):
         self.assertIn("777 000", html)
         self.assertNotIn(sp(sum(a for _, a in INCOME)), html)  # other years left out
         html = self.client.get(reverse("finance")).content.decode()  # all years by default
-        self.assertIn(sp(sum(a for _, a in INCOME) + 777000), html)
+        from .report_2025 import is_carryover
+        from .seed_data import INCOME_2025
+        # 2024 is now the first year: the 2025 and 2026 opening balances are not added again
+        self.assertIn(sp(777000 + sum(a for lbl, a in INCOME + INCOME_2025 if not is_carryover(lbl))), html)
         self.assertIn("الرصيد الحالي", html)
         self.assertEqual(self.client.get(reverse("finance"), {"y": "1990"}).status_code, 200)  # unknown year: all
 

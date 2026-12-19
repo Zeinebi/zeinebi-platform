@@ -146,6 +146,9 @@ class LedgerEntry(models.Model):
     amount = models.PositiveIntegerField("المبلغ (أوقية قديمة)")
     date = models.DateField("التاريخ", default=timezone.localdate)
     note = models.TextField("تفاصيل", blank=True)
+    carryover = models.BooleanField(
+        "رصيد مُرحَّل من السنة السابقة", default=False,
+        help_text="مدخول هو باقي ميزانية السنة السابقة: يُحسب في سنته فقط، لا في مجموع كل السنوات (حتى لا يُعدّ مرتين).")
 
     class Meta:
         verbose_name = "قيد مالي"
