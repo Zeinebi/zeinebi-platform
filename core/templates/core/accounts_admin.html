@@ -3,7 +3,7 @@
 {% block content %}<section><div class="wrap">
   <div class="eyebrow">المدير</div><h1 class="page">الحسابات والأدوار</h1>
   <div class="grid g4" style="margin-bottom:18px">
-    <div class="card kpi in"><small>كل الحسابات</small><b>{{ n_all }}</b><span class="unit">{{ n_active }} مفعّل</span></div>
+    <div class="card kpi in"><small>كل الحسابات</small><b>{{ n_all }}</b><span class="unit">{{ n_active }} مفعل</span></div>
     {% for value, label in roles_list reversed %}{% if value in staff_roles %}
     <div class="card kpi bal"><small>{{ label }}</small><b>{% for k, n in counts.items %}{% if k == value %}{{ n }}{% endif %}{% endfor %}</b></div>
     {% endif %}{% endfor %}
@@ -24,7 +24,7 @@
           <td><b dir="ltr">{{ r.u.username }}</b>{% if r.u.get_full_name %}<small class="sub">{{ r.u.get_full_name }}</small>{% endif %}</td>
           <td>{% if r.role == 'المدير' or r.role == 'مشرف تقني' %}<span class="pill no">{{ r.role }}</span>{% elif r.role == 'مسؤول المالية' %}<span class="pill mid">{{ r.role }}</span>{% elif r.role == 'مسؤول الإعلام' %}<span class="pill brown">{{ r.role }}</span>{% elif r.role in bureau_posts %}<span class="pill post">{{ r.role }}</span>{% elif r.role %}<span class="pill ok">{{ r.role }}</span>{% else %}—{% endif %}</td>
           <td>{{ r.member.name|default:"—" }}</td>
-          <td>{% if r.u.is_active %}<span class="pill ok">مفعّل</span>{% else %}<span class="pill brown">موقوف</span>{% endif %}<small class="sub">{% if r.u.last_login %}آخر دخول {{ r.u.last_login|date:"Y-m-d" }}{% else %}لم يدخل بعد{% endif %}</small></td>
+          <td>{% if r.u.is_active %}<span class="pill ok">مفعل</span>{% else %}<span class="pill brown">موقوف</span>{% endif %}<small class="sub">{% if r.u.last_login %}آخر دخول {{ r.u.last_login|date:"Y-m-d" }}{% else %}لم يدخل بعد{% endif %}</small></td>
           <td>{% if not r.u.is_superuser or user.is_superuser %}<a class="btn line sm" href="?{{ qs }}edit={{ r.u.pk }}">تعديل</a>{% endif %}</td>
         </tr>{% empty %}<tr><td colspan="5">لا نتائج.</td></tr>{% endfor %}</tbody>
       </table></div>
@@ -32,8 +32,8 @@
     </div>
     <div>
       {% if new_account %}<div class="card pw-card">
-        <h3>{% if new_account.new %}أُنشئ الحساب{% else %}كلمة مرور جديدة{% endif %}</h3>
-        <p>سلّم هذه المعلومات لصاحب الحساب، فهي <b>لن تظهر مرة أخرى</b>:</p>
+        <h3>{% if new_account.new %}أنشئ الحساب{% else %}كلمة مرور جديدة{% endif %}</h3>
+        <p>سلم هذه المعلومات لصاحب الحساب، فهي <b>لن تظهر مرة أخرى</b>:</p>
         <dl><dt>الرابط</dt><dd dir="ltr">{{ request.scheme }}://{{ request.get_host }}{% url 'login' %}</dd>
             <dt>اسم المستخدم</dt><dd dir="ltr">{{ new_account.username }}</dd>
             <dt>كلمة المرور المؤقتة</dt><dd dir="ltr" class="pw">{{ new_account.password }}</dd></dl>
@@ -44,7 +44,7 @@
         <form class="f" method="post" action="{% url 'accounts_admin' %}">{% csrf_token %}
           {% if editing %}<input type="hidden" name="id" value="{{ editing.pk }}">{% endif %}
           {{ form.as_p }}
-          {% if not editing %}<p class="muted" style="font-size:.88rem">تُولَّد كلمة مرور مؤقتة تلقائياً وتظهر لك مرة واحدة.</p>{% endif %}
+          {% if not editing %}<p class="muted" style="font-size:.88rem">تولد كلمة مرور مؤقتة تلقائيا وتظهر لك مرة واحدة.</p>{% endif %}
           <div class="form-btns">
             <button class="btn blue">{% if editing %}حفظ التعديلات{% else %}إنشاء الحساب{% endif %}</button>
             {% if editing %}<a class="btn line" href="{% url 'accounts_admin' %}">إلغاء</a>{% endif %}

@@ -5,9 +5,9 @@
   <div class="ct-hero-text">
     <div class="ct-eyebrow">من نحن</div>
     <h1>مكتب شباب منظمة بلات للتكافل الاجتماعي والتنمية</h1>
-    <p>الإطار الذي يجمع شباب منظمة بلات وينظّم عملهم في خدمة المجتمع.</p>
+    <p>الإطار الذي يجمع شباب منظمة بلات وينظم عملهم في خدمة المجتمع.</p>
     <ul class="ct-chips">
-      <li>{% icon "users" %}<span>عمل شبابي منظّم</span></li>
+      <li>{% icon "users" %}<span>عمل شبابي منظم</span></li>
       <li>{% icon "pin" %}<span>3 مناطق نشاط</span></li>
       <li>{% icon "check" %}<span>شفافية ومسؤولية</span></li>
     </ul>
@@ -18,7 +18,7 @@
   <div class="ab2-vm">
     <div class="ab2-card ab2-vision">
       <div class="ab2-head"><span class="ab2-ico">{% icon "eye" %}</span><h2>الرؤية</h2></div>
-      <p>شبابٌ بلاتيٌّ متّحد وواعٍ، يقود التنمية في مجتمعه، ويصنع مستقبلاً أفضل لأهله ووطنه.</p>
+      <p>شباب بلاتي متحد وواع، يقود التنمية في مجتمعه، ويصنع مستقبلا أفضل لأهله ووطنه.</p>
       {% icon "eye" "ab2-wm" %}
     </div>
     <div class="ab2-card">
@@ -28,7 +28,7 @@
     </div>
   </div>
 
-  <div class="ab2-title"><h2>قيمنا</h2><small>ما يجمعنا ويوجّه عملنا</small></div>
+  <div class="ab2-title"><h2>قيمنا</h2><small>ما يجمعنا ويوجه عملنا</small></div>
   <div class="ab2-values">
     {% for t, d in values %}{% cycle "users" "eye" "check" "star" as ic silent %}
     <div class="ab2-card ab2-value"><span class="ab2-ico">{% icon ic %}</span><h3>{{ t }}</h3><p>{{ d }}</p></div>{% endfor %}

@@ -104,7 +104,7 @@ def member_installments(member, plan, today=None):
     return rows
 
 
-STATE_LABELS = {"paid": ("مسدَّدة", "ok"), "open": ("مستحقة", "mid"), "late": ("متأخرة", "no"),
+STATE_LABELS = {"paid": ("مسددة", "ok"), "open": ("مستحقة", "mid"), "late": ("متأخرة", "no"),
                 "upcoming": ("لم تبدأ بعد", "brown")}
 
 
@@ -145,14 +145,14 @@ def reminder_text(inst, kind):
     if kind == Reminder.FIRST:
         return ("تذكير بالاشتراكات",
                 f"بدأت فترة تسديد الدفعة {ordinal} من اشتراكات سنة {year}.\n"
-                f"نذكّر الأعضاء بضرورة تسديدها لدى مسؤول المالية قبل {end}.")
+                f"نذكر الأعضاء بضرورة تسديدها لدى مسؤول المالية قبل {end}.")
     if kind == Reminder.SECOND:
-        return ("تذكير ثانٍ بالاشتراكات",
-                f"نذكّر الأعضاء الذين لم يسددوا بعد الدفعة {ordinal} من اشتراكات سنة {year} "
+        return ("تذكير ثان بالاشتراكات",
+                f"نذكر الأعضاء الذين لم يسددوا بعد الدفعة {ordinal} من اشتراكات سنة {year} "
                 f"بضرورة تسديدها قبل انتهاء الفترة المحددة في {end}.")
     return ("تذكير أخير بالاشتراكات",
             f"تذكير أخير: تنتهي فترة تسديد الدفعة {ordinal} من اشتراكات سنة {year} في {end}.\n"
-            "يُرجى من الأعضاء الذين لم يسددوا بعد المبادرة بالتسديد لدى مسؤول المالية.")
+            "يرجى من الأعضاء الذين لم يسددوا بعد المبادرة بالتسديد لدى مسؤول المالية.")
 
 
 def create_reminder(inst, kind, now=None):
@@ -180,7 +180,7 @@ def run_reminders(today=None, log=None):
     today = today or timezone.localdate()
     log = log or (lambda msg: None)
     for plan in ensure_plans(today):
-        log(f"أُنشئ جدول اشتراكات {plan.year} بالإعدادات الافتراضية.")
+        log(f"أنشئ جدول اشتراكات {plan.year} بالإعدادات الافتراضية.")
     created = []
     for plan in SubscriptionYear.objects.filter(auto_reminders=True).prefetch_related("installments"):
         for inst in plan.installments.all():
@@ -190,7 +190,7 @@ def run_reminders(today=None, log=None):
             r = create_reminder(inst, kind)
             if r is not None:
                 created.append(r)
-                log(f"{r.get_kind_display()} — الدفعة {inst.ordinal} {plan.year}: {r.recipients} عضواً.")
+                log(f"{r.get_kind_display()} — الدفعة {inst.ordinal} {plan.year}: {r.recipients} عضوا.")
     return created
 
 

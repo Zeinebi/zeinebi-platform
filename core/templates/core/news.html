@@ -10,5 +10,5 @@
   {% empty %}<p>لا توجد أخبار بعد.</p>{% endfor %}</div>
   {% include "core/_pagination.html" %}
   <p style="margin-top:18px">{% if archive %}<a class="btn line sm" href="{% url 'news' %}">→ آخر الأخبار</a>
-  {% elif n_archived %}<a class="btn line sm" href="?archive=1">الأرشيف ({{ n_archived }} خبراً أقدم من سنة)</a>{% endif %}</p>
+  {% elif n_archived %}<a class="btn line sm" href="?archive=1">الأرشيف ({{ n_archived }} خبرا أقدم من سنة)</a>{% endif %}</p>
 </div></section>{% endblock %}

@@ -105,9 +105,9 @@ class Command(BaseCommand):
         for i, (y, ar, fr) in enumerate(ACHIEVEMENTS):
             Achievement.objects.create(year=y, text=ar, text_fr=fr, order=i)
         News.objects.create(title="إطلاق منصة مكتب شباب منظمة بلات للتكافل الاجتماعي والتنمية",
-                            body="يسرّ مكتب الشباب إطلاق منصته الرقمية لمتابعة الأنشطة والاشتراكات والشفافية المالية.")
+                            body="يسر مكتب الشباب إطلاق منصته الرقمية لمتابعة الأنشطة والاشتراكات والشفافية المالية.")
         News.objects.create(title="تذكير بالاشتراكات", is_public=False,
-                            body="نذكّر الأعضاء بتسديد الدفعة الثالثة من اشتراكات 2026 قبل نهاية السنة.")
+                            body="نذكر الأعضاء بتسديد الدفعة الثالثة من اشتراكات 2026 قبل نهاية السنة.")
 
         lines = [] if no_test_accounts else self.make_accounts(groups, members)
         self.stdout.write(self.style.SUCCESS(
@@ -118,7 +118,7 @@ class Command(BaseCommand):
         out = Path(settings.BASE_DIR) / "TEST_ACCOUNTS.md"
         out.write_text(
             "# حسابات التجربة (للتطوير فقط)\n\n"
-            "أُنشئت بأمر `python manage.py seed`. غيّر كلمات المرور أو احذف الحسابات قبل النشر.\n\n"
+            "أنشئت بأمر `python manage.py seed`. غير كلمات المرور أو احذف الحسابات قبل النشر.\n\n"
             "| المستخدم | الدور | كلمة المرور |\n|---|---|---|\n" + "\n".join(lines) + "\n",
             encoding="utf-8")
         self.stdout.write(f"Test accounts written to {out.name}")

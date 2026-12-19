@@ -74,11 +74,11 @@ class Payment(models.Model):
     installments = models.DecimalField("عدد الدفعات", max_digits=3, decimal_places=1, default=1,
                                        help_text="كل دفعة = 4 أشهر من الاشتراك")
     amount = models.PositiveIntegerField("المبلغ (أوقية قديمة)", blank=True,
-                                         help_text="يُحسب تلقائياً إذا تُرك فارغاً")
+                                         help_text="يحسب تلقائيا إذا ترك فارغا")
     date = models.DateField("تاريخ الدفع", default=timezone.localdate)
     note = models.CharField("ملاحظة", max_length=200, blank=True)
     recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
-                                    on_delete=models.SET_NULL, editable=False, verbose_name="سجّلها")
+                                    on_delete=models.SET_NULL, editable=False, verbose_name="سجلها")
     # a financial record is never deleted: a wrong entry is cancelled, with its reason
     cancelled = models.BooleanField("ملغاة", default=False, editable=False)
     cancel_reason = models.CharField("سبب الإلغاء", max_length=200, blank=True, editable=False)
@@ -122,7 +122,7 @@ class Payment(models.Model):
 class Donation(models.Model):
     donor_name = models.CharField("اسم المتبرع", max_length=150)
     member = models.ForeignKey(Member, null=True, blank=True, on_delete=models.SET_NULL,
-                               related_name="donations", verbose_name="العضو (إن وُجد)")
+                               related_name="donations", verbose_name="العضو (إن وجد)")
     amount = models.PositiveIntegerField("المبلغ (أوقية قديمة)")
     campaign = models.CharField("الحملة", max_length=150, default="نشاطات المكتب الموسمية")
     date = models.DateField("التاريخ", default=timezone.localdate)
@@ -147,8 +147,8 @@ class LedgerEntry(models.Model):
     date = models.DateField("التاريخ", default=timezone.localdate)
     note = models.TextField("تفاصيل", blank=True)
     carryover = models.BooleanField(
-        "رصيد مُرحَّل من السنة السابقة", default=False,
-        help_text="مدخول هو باقي ميزانية السنة السابقة: يُحسب في سنته فقط، لا في مجموع كل السنوات (حتى لا يُعدّ مرتين).")
+        "رصيد مرحل من السنة السابقة", default=False,
+        help_text="مدخول هو باقي ميزانية السنة السابقة: يحسب في سنته فقط، لا في مجموع كل السنوات (حتى لا يعد مرتين).")
 
     class Meta:
         verbose_name = "قيد مالي"
@@ -166,7 +166,7 @@ class Achievement(models.Model):
     text_fr = models.TextField("النص بالفرنسية", blank=True)
     order = models.PositiveIntegerField("الترتيب", default=0)
     image = models.ImageField("صورة", upload_to="achievements/", blank=True,
-                              help_text="اختيارية. تُصغَّر تلقائياً عند الحفظ.")
+                              help_text="اختيارية. تصغر تلقائيا عند الحفظ.")
 
     class Meta:
         verbose_name = "إنجاز"
@@ -181,7 +181,7 @@ class News(models.Model):
     title = models.CharField("العنوان", max_length=200)
     body = models.TextField("النص")
     is_public = models.BooleanField("علني", default=True,
-                                    help_text="غير مؤشَّر = إعلان داخلي يراه الأعضاء فقط")
+                                    help_text="غير مؤشر = إعلان داخلي يراه الأعضاء فقط")
     published = models.BooleanField("منشور", default=True)
     created = models.DateTimeField("تاريخ النشر", default=timezone.now)
     author = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
@@ -221,7 +221,7 @@ class Message(models.Model):
 class SubscriptionYear(models.Model):
     """The subscription schedule of one year: its installments and reminder settings."""
     year = models.PositiveIntegerField("سنة الاشتراك", unique=True)
-    auto_reminders = models.BooleanField("التذكيرات التلقائية مفعّلة", default=True)
+    auto_reminders = models.BooleanField("التذكيرات التلقائية مفعلة", default=True)
 
     class Meta:
         verbose_name = "جدول اشتراكات سنة"

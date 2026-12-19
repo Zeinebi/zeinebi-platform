@@ -2,7 +2,7 @@
 {% block title %}جدول الاشتراكات والتذكيرات — {% endblock %}
 {% block content %}<section><div class="wrap">
   <div class="eyebrow">مسؤول المالية · المدير</div><h1 class="page">جدول الاشتراكات والتذكيرات — {{ year }}</h1>
-  <p class="lead">يُنشئ النظام تلقائياً إعلان تذكير داخلي عند حلول موعد كل تذكير، ولا يراه إلا الأعضاء الذين لم يسددوا تلك الدفعة، ويختفي عن العضو بمجرد تسجيل تسديده.</p>
+  <p class="lead">ينشئ النظام تلقائيا إعلان تذكير داخلي عند حلول موعد كل تذكير، ولا يراه إلا الأعضاء الذين لم يسددوا تلك الدفعة، ويختفي عن العضو بمجرد تسجيل تسديده.</p>
 
   <form class="toolbar" method="get">
     <select name="year" onchange="this.form.submit()">{% for y in years %}<option {% if y == year %}selected{% endif %}>{{ y }}</option>{% endfor %}</select>
@@ -12,9 +12,9 @@
   {% if plan %}
   <div class="grid g4" style="margin-bottom:18px">
     <div class="card kpi in"><small>عدد الدفعات</small><b>{{ insts|length }}</b><span class="unit">في سنة {{ year }}</span></div>
-    <div class="card kpi {% if plan.auto_reminders %}in{% else %}out{% endif %}"><small>التذكيرات التلقائية</small><b>{% if plan.auto_reminders %}مفعّلة{% else %}موقوفة{% endif %}</b></div>
-    <div class="card kpi bal"><small>تذكيرات أُنشئت</small><b>{{ n_reminders }}</b><span class="unit">لهذه السنة</span></div>
-    <div class="card kpi bal"><small>أُرسلت إلى</small><b>{{ n_recipients }}</b><span class="unit">عضو (مجموع المعنيين عند الإنشاء)</span></div>
+    <div class="card kpi {% if plan.auto_reminders %}in{% else %}out{% endif %}"><small>التذكيرات التلقائية</small><b>{% if plan.auto_reminders %}مفعلة{% else %}موقوفة{% endif %}</b></div>
+    <div class="card kpi bal"><small>تذكيرات أنشئت</small><b>{{ n_reminders }}</b><span class="unit">لهذه السنة</span></div>
+    <div class="card kpi bal"><small>أرسلت إلى</small><b>{{ n_recipients }}</b><span class="unit">عضو (مجموع المعنيين عند الإنشاء)</span></div>
   </div>
 
   <div class="grid split">
@@ -28,7 +28,7 @@
           {{ f.id }}
           <h3 style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">الدفعة {{ i.inst.ordinal }}
             {% if i.state == "upcoming" %}<span class="pill brown">لم تبدأ بعد</span>{% elif i.state == "open" %}<span class="pill mid">فترة التسديد جارية</span>{% else %}<span class="pill ok">انتهت الفترة</span>{% endif %}
-            <span class="pill ok">سدّدها {{ i.paid|length }}</span>
+            <span class="pill ok">سددها {{ i.paid|length }}</span>
             <span class="pill {% if i.unpaid %}no{% else %}ok{% endif %}">لم يسدد {{ i.unpaid|length }}</span>
           </h3>
           {% if f.non_field_errors %}{{ f.non_field_errors }}{% endif %}
@@ -61,8 +61,8 @@
         <thead><tr><th>التاريخ</th><th>الدفعة</th><th>النوع</th><th class="num">المعنيون عند الإنشاء</th><th class="num">لم يسددوا حتى الآن</th><th>الإعلان</th></tr></thead>
         <tbody>{% for r in log %}<tr><td>{{ r.created|date:"d/m/Y" }}</td><td>{{ r.installment.ordinal }}</td><td>{{ r.get_kind_display }}</td>
           <td class="num">{{ r.recipients }}</td><td class="num">{{ r.still_unpaid }}</td>
-          <td>{% if r.news %}{{ r.news.title }}{% if not r.news.published %} <span class="pill mid">غير منشور</span>{% endif %}{% else %}<span class="muted">حُذف الإعلان</span>{% endif %}</td></tr>
-        {% empty %}<tr><td colspan="6">لم يُنشأ أي تذكير لهذه السنة بعد.</td></tr>{% endfor %}</tbody>
+          <td>{% if r.news %}{{ r.news.title }}{% if not r.news.published %} <span class="pill mid">غير منشور</span>{% endif %}{% else %}<span class="muted">حذف الإعلان</span>{% endif %}</td></tr>
+        {% empty %}<tr><td colspan="6">لم ينشأ أي تذكير لهذه السنة بعد.</td></tr>{% endfor %}</tbody>
       </table></div>
     </div>
 
@@ -71,13 +71,13 @@
         <form class="f" method="post">{% csrf_token %}
           <input type="hidden" name="action" value="settings"><input type="hidden" name="year" value="{{ year }}">
           <p><label for="id_count">عدد الدفعات في السنة</label><input id="id_count" type="number" name="count" min="1" max="12" value="{{ insts|length }}"></p>
-          <p><label><input type="checkbox" name="auto_reminders" {% if plan.auto_reminders %}checked{% endif %}> التذكيرات التلقائية مفعّلة</label></p>
+          <p><label><input type="checkbox" name="auto_reminders" {% if plan.auto_reminders %}checked{% endif %}> التذكيرات التلقائية مفعلة</label></p>
           <button class="btn blue sm">حفظ</button>
         </form>
         <p class="muted" style="font-size:.88rem;margin-top:10px">زيادة العدد تضيف دفعات بتواريخ افتراضية يمكنك تعديلها. لا يمكن حذف دفعة صدرت لها تذكيرات.</p>
       </div>
       <div class="card" style="margin-top:18px"><h3>الفحص اليومي</h3>
-        <p class="muted" style="font-size:.9rem">يعمل الفحص تلقائياً كل يوم على الخادم، حتى دون دخول أي مسؤول. يمكنك تشغيله الآن يدوياً، ولن يتكرر أي تذكير.</p>
+        <p class="muted" style="font-size:.9rem">يعمل الفحص تلقائيا كل يوم على الخادم، حتى دون دخول أي مسؤول. يمكنك تشغيله الآن يدويا، ولن يتكرر أي تذكير.</p>
         <form method="post">{% csrf_token %}<input type="hidden" name="action" value="run"><input type="hidden" name="year" value="{{ year }}">
           <button class="btn line sm">تشغيل الفحص الآن</button></form>
       </div>
@@ -87,7 +87,7 @@
           <li><b>الثاني</b>: قبل نهاية الفترة، للمتأخرين فقط.</li>
           <li><b>الأخير</b>: عند اقتراب نهاية الفترة.</li>
           <li>يرى العضو آخر تذكير فقط لكل دفعة، مع المبلغ المستحق عليه.</li>
-          <li>يُنشأ كل تذكير مرة واحدة فقط لكل دفعة وسنة.</li>
+          <li>ينشأ كل تذكير مرة واحدة فقط لكل دفعة وسنة.</li>
         </ul>
       </div>
       {% include "core/_new_year_form.html" %}

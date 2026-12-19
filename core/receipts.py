@@ -173,7 +173,7 @@ def receipt_pdf(p):
         ("سنة الاشتراك", str(p.year)),
         ("عدد الدفعات", str(p.installments.normalize()).replace(".", ",")),
         ("تاريخ التسديد", p.date.strftime("%d/%m/%Y")),
-        ("سجّلها", recorder),
+        ("سجلها", recorder),
     ]
     colw = (W - 2 * M - 6 * mm) / 2
     rowh = 12.5 * mm
@@ -181,7 +181,7 @@ def receipt_pdf(p):
     if p.cancelled:
         c.setFillColor(C(RED))
         c.setFont("Taj-B", 10)
-        c.drawRightString(W - M, by - 6 * mm, ar(f"أُلغيت هذه الدفعة ولا تُحتسب. السبب: {p.cancel_reason[:60]}"))
+        c.drawRightString(W - M, by - 6 * mm, ar(f"ألغيت هذه الدفعة ولا تحتسب. السبب: {p.cancel_reason[:60]}"))
         top -= 7 * mm
     for i, (lab, val) in enumerate(fields):
         col_i, row_i = i % 2, i // 2

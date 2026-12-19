@@ -14,7 +14,7 @@
     <thead><tr><th>التاريخ</th><th>المستخدم</th><th>العملية</th><th>العنصر</th><th>التفاصيل</th></tr></thead>
     <tbody>{% for a in items %}<tr><td><bdi dir="ltr">{{ a.created|date:"d/m/Y H:i" }}</bdi></td><td><bdi>{{ a.user.username|default:"—" }}</bdi></td>
       <td>{{ a.action }}</td><td>{{ a.target }}</td><td class="muted" style="font-size:.88rem">{{ a.details|linebreaksbr }}</td></tr>
-    {% empty %}<tr><td colspan="5">لا توجد عمليات مسجّلة.</td></tr>{% endfor %}</tbody>
+    {% empty %}<tr><td colspan="5">لا توجد عمليات مسجلة.</td></tr>{% endfor %}</tbody>
   </table></div>
   {% include "core/_pagination.html" %}
 </div></section>{% endblock %}

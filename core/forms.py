@@ -43,7 +43,7 @@ class AccountForm(forms.Form):
     member = forms.ModelChoiceField(label="مربوط بالعضو", queryset=Member.objects.none(), required=False,
                                     empty_label="— بدون —",
                                     help_text="لكي يرى صاحب الحساب اشتراكاته في «فضائي».")
-    is_active = forms.BooleanField(label="الحساب مفعّل", required=False, initial=True)
+    is_active = forms.BooleanField(label="الحساب مفعل", required=False, initial=True)
 
     def __init__(self, *a, user=None, **kw):
         super().__init__(*a, **kw)

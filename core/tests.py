@@ -748,7 +748,7 @@ class ImprovementsTests(TestCase):
         html = self.client.get(reverse("finance")).content.decode()
         self.assertGreaterEqual(html.count('<svg class="chart"'), 3)
         html = self.client.get(reverse("my_space")).content.decode()
-        self.assertIn("تقدّمي في", html)
+        self.assertIn("تقدمي في", html)
         self.assertGreaterEqual(html.count('<svg class="chart"'), 2)
         self.client.logout()
         html = self.client.get(reverse("home")).content.decode()
@@ -768,7 +768,7 @@ class ImprovementsTests(TestCase):
     def test_news_archive(self):
         import datetime
         from django.utils import timezone
-        old = News.objects.create(title="خبر قديم جداً", body="x", is_public=True,
+        old = News.objects.create(title="خبر قديم جدا", body="x", is_public=True,
                                   created=timezone.now() - datetime.timedelta(days=500))
         self.assertNotIn(old.title, self.client.get(reverse("news")).content.decode())
         self.assertIn(old.title, self.client.get(reverse("news") + "?archive=1").content.decode())

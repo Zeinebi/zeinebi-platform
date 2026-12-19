@@ -32,7 +32,7 @@
           <td class="num">{{ r.m.category|money }}</td>
           <td>{% if r.m.user %}<span class="pill ok" dir="ltr">{{ r.m.user.username }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
           <td class="num">{{ r.paid|money }}</td>
-          <td>{% if not r.m.active %}<span class="pill brown">موقوف</span>{% elif r.arrears %}<span class="pill no">متأخر {{ r.arrears|money }}</span>{% else %}<span class="pill ok">مسدَّد</span>{% endif %}</td>
+          <td>{% if not r.m.active %}<span class="pill brown">موقوف</span>{% elif r.arrears %}<span class="pill no">متأخر {{ r.arrears|money }}</span>{% else %}<span class="pill ok">مسدد</span>{% endif %}</td>
           <td><a class="btn line sm" href="?{{ qs }}edit={{ r.m.pk }}{% if page.number > 1 %}&page={{ page.number }}{% endif %}">تعديل</a></td>
         </tr>{% empty %}<tr><td colspan="7">لا نتائج.</td></tr>{% endfor %}</tbody>
       </table></div>
@@ -55,7 +55,7 @@
         {% else %}<p>ليس لهذا العضو حساب دخول.</p><p style="margin-top:10px"><a href="{% url 'accounts_admin' %}">إنشاء حساب له ←</a></p>{% endif %}
       </div>{% endif %}
       <div class="card" style="margin-top:18px"><span class="pill mid">ملاحظة</span>
-        <p style="margin-top:8px">إيقاف العضو يحفظ سجلّه ودفعاته، ويُخرجه من حساب المتأخرات.</p></div>
+        <p style="margin-top:8px">إيقاف العضو يحفظ سجله ودفعاته، ويخرجه من حساب المتأخرات.</p></div>
     </div>
   </div>
 </div></section>{% endblock %}

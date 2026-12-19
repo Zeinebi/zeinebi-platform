@@ -2,17 +2,17 @@
 {% block title %}المالية — {% endblock %}
 {% block content %}<section><div class="wrap">
   <div class="eyebrow">الشفافية المالية</div><h1 class="page">التقرير المالي للمكتب</h1>
-  <p class="lead">المجاميع العامة للمداخيل والمصاريف بالأوقية القديمة. هذه الصفحة خاصة بالمستعملين المسجّلين.</p>
+  <p class="lead">المجاميع العامة للمداخيل والمصاريف بالأوقية القديمة. هذه الصفحة خاصة بالمستعملين المسجلين.</p>
   <div class="filters" aria-label="السنة">
     <a class="chip {% if not sel %}on{% endif %}" href="?y=all">كل السنوات</a>
     {% for yr in years %}<a class="chip {% if sel == yr %}on{% endif %}" href="?y={{ yr }}">{{ yr }}</a>{% endfor %}
   </div>
-  {% if sel and not income and not expense %}<p class="muted">لا توجد قيود مالية مسجّلة لسنة {{ sel }}.</p>{% endif %}
+  {% if sel and not income and not expense %}<p class="muted">لا توجد قيود مالية مسجلة لسنة {{ sel }}.</p>{% endif %}
   {% include "core/_ledger.html" %}
   <div class="grid g2 charts">
     <div class="card chart-card"><h3>المداخيل حسب البند</h3>{{ c_in }}</div>
     <div class="card chart-card"><h3>المصاريف حسب البند</h3>{{ c_out }}</div>
     <div class="card chart-card wide-2"><h3>الحركة الشهرية {{ chart_year }}</h3>
-      <p class="muted">الاشتراكات والتبرعات المحصَّلة مقابل المصاريف، في كل شهر.</p>{{ c_month_legend }}<div class="chart-scroll">{{ c_month }}</div></div>
+      <p class="muted">الاشتراكات والتبرعات المحصلة مقابل المصاريف، في كل شهر.</p>{{ c_month_legend }}<div class="chart-scroll">{{ c_month }}</div></div>
   </div>
 </div></section>{% endblock %}

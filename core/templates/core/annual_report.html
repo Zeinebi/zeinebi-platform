@@ -9,18 +9,18 @@
     <img src="{% static_logo %}" alt="" class="report-logo">
     <div><div class="eyebrow">مكتب شباب منظمة بلات للتكافل الاجتماعي والتنمية</div>
       <h1 class="page" style="margin:4px 0">التقرير المالي لسنة {{ year }}</h1>
-      <p class="muted" style="margin:0">أُعدّ في {{ now|date:"d/m/Y" }} من بيانات المنصة.</p></div>
+      <p class="muted" style="margin:0">أعد في {{ now|date:"d/m/Y" }} من بيانات المنصة.</p></div>
   </div>
 
   <div class="grid g4" style="margin:18px 0">
-    <div class="card kpi in"><small>الاشتراكات المحصّلة</small><b>{{ subs_total|money }}</b><span class="unit">أوقية قديمة</span></div>
-    <div class="card kpi out"><small>متأخرات الاشتراكات</small><b>{{ arrears|money }}</b><span class="unit">{{ n_late }} من {{ rows|length }} عضواً</span></div>
-    <div class="card kpi in"><small>التبرعات</small><b>{{ donations_total|money }}</b><span class="unit">{{ n_donors }} متبرعاً</span></div>
+    <div class="card kpi in"><small>الاشتراكات المحصلة</small><b>{{ subs_total|money }}</b><span class="unit">أوقية قديمة</span></div>
+    <div class="card kpi out"><small>متأخرات الاشتراكات</small><b>{{ arrears|money }}</b><span class="unit">{{ n_late }} من {{ rows|length }} عضوا</span></div>
+    <div class="card kpi in"><small>التبرعات</small><b>{{ donations_total|money }}</b><span class="unit">{{ n_donors }} متبرعا</span></div>
     <div class="card kpi bal"><small>رصيد البنود ({{ year }})</small><b>{{ t_bal|money }}</b><span class="unit">المداخيل {{ t_in|money }} — المصاريف {{ t_out|money }}</span></div>
   </div>
 
   {% if insts %}<h2>نسبة التسديد حسب الدفعة</h2>
-  <div class="tablebox"><table><thead><tr><th>الدفعة</th><th>فترة التسديد</th><th class="num">سدّدوا</th><th class="num">لم يسددوا</th></tr></thead>
+  <div class="tablebox"><table><thead><tr><th>الدفعة</th><th>فترة التسديد</th><th class="num">سددوا</th><th class="num">لم يسددوا</th></tr></thead>
     <tbody>{% for i in insts %}<tr><td>{{ i.inst.ordinal }}</td><td>{{ i.inst.start_date|date:"d/m" }} — {{ i.inst.end_date|date:"d/m/Y" }}</td><td class="num">{{ i.paid }}</td><td class="num">{{ i.unpaid }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
 
   <div class="grid g2" style="margin-top:22px">
@@ -36,7 +36,7 @@
   <div class="tablebox"><table>
     <thead><tr><th>الاسم</th><th class="num">الفئة</th><th class="num">الدفعات</th><th class="num">المدفوع</th><th class="num">المستحق</th><th>الحالة</th></tr></thead>
     <tbody>{% for r in rows %}<tr><td>{{ r.m.name }}</td><td class="num">{{ r.m.category|money }}</td><td class="num">{{ r.inst|num }}/{{ r.n_inst }}</td><td class="num">{{ r.paid|money }}</td><td class="num">{{ r.due|money }}</td>
-      <td>{% if r.arrears %}<span class="pill no">متأخر {{ r.arrears|money }}</span>{% else %}<span class="pill ok">مسدَّد</span>{% endif %}</td></tr>{% endfor %}</tbody>
+      <td>{% if r.arrears %}<span class="pill no">متأخر {{ r.arrears|money }}</span>{% else %}<span class="pill ok">مسدد</span>{% endif %}</td></tr>{% endfor %}</tbody>
   </table></div>
   {% if n_cancelled %}<p class="muted" style="margin-top:10px">ملاحظة: {{ n_cancelled }} دفعة ملغاة محفوظة في السجل ولا تدخل في هذه الأرقام.</p>{% endif %}
   <p class="muted report-sign" style="margin-top:28px">توقيع مسؤول المالية: ..........................   &nbsp;&nbsp;&nbsp; توقيع رئيس المكتب: ..........................</p>
