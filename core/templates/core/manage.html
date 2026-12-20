@@ -8,26 +8,27 @@
   <div class="grid {% if can_edit %}split{% endif %}">
     <div>
       <form class="toolbar" method="get">
-        <input type="search" name="q" value="{{ q }}" placeholder="ابحث…">
-        {% for f in filters %}<select name="{{ f.name }}" onchange="this.form.submit()">
+        <input type="search" name="q" value="{{ q }}" placeholder="ابحث…" aria-label="بحث في {{ cfg.title }}">
+        {% for f in filters %}<select name="{{ f.name }}" onchange="this.form.submit()" aria-label="فرز: {{ f.all }}">
           <option value="">{{ f.all }}</option>
           {% for v, lbl in f.options %}<option value="{{ v }}" {% if f.value == v %}selected{% endif %}>{{ lbl }}</option>{% endfor %}
         </select>{% endfor %}
         <button class="btn line sm">بحث</button>
+        {% if can_edit and not editing %}<a class="btn gold sm only-narrow" href="#form">+ إضافة</a>{% endif %}
         {% if back %}<a class="btn line sm no-print" style="margin-inline-start:auto" href="{{ back.1 }}">→ {{ back.0 }}</a>{% endif %}
       </form>
       <div class="tablebox"><table>
         <thead><tr>{% for h, cls in headers %}<th{% if cls %} class="{{ cls }}"{% endif %}>{{ h }}</th>{% endfor %}{% if can_edit %}<th></th>{% endif %}</tr></thead>
         <tbody>{% for r in rows %}<tr{% if editing and editing.pk == r.id %} class="row-on"{% endif %}>
           {% for value, cls in r.cells %}<td{% if cls %} class="{{ cls }}"{% endif %}>{{ value }}</td>{% endfor %}
-          {% if can_edit %}<td><a class="btn line sm" href="?{{ qs }}edit={{ r.id }}{% if page.number > 1 %}&page={{ page.number }}{% endif %}">تعديل</a></td>{% endif %}
+          {% if can_edit %}<td><a class="btn line sm" href="?{{ qs }}edit={{ r.id }}{% if page.number > 1 %}&page={{ page.number }}{% endif %}#form">تعديل</a></td>{% endif %}
         </tr>{% empty %}<tr><td colspan="{{ headers|length|add:1 }}">لا توجد نتائج.</td></tr>{% endfor %}</tbody>
       </table></div>
       {% include "core/_pagination.html" %}
     </div>
       {% if can_edit %}
     <div>
-      <div class="card">
+      <div class="card form-card" id="form"{% if editing or form.errors %} data-focus{% endif %}>
         <h3>{% if editing %}تعديل{% else %}إضافة{% endif %}</h3>
         <form class="f" method="post" action="{% url 'manage' res %}" enctype="multipart/form-data">{% csrf_token %}
           {% if editing %}<input type="hidden" name="id" value="{{ editing.pk }}">{% endif %}

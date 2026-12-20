@@ -26,9 +26,10 @@
   {% endfor %}
   <div class="grid g2">
     <div><h2>اشتراكاتي حسب السنة</h2><div class="tablebox"><table>
-      <thead><tr><th>السنة</th><th class="num">الدفعات</th><th class="num">المدفوع</th><th class="num">المستحق</th><th>الحالة</th></tr></thead>
+      <thead><tr><th>السنة</th><th class="num">الدفعات</th><th class="num">المدفوع</th><th class="num">المستحق</th><th>الحالة</th><th>كشف الحساب</th></tr></thead>
       <tbody>{% for s in summary %}<tr><td>{{ s.year }}</td><td class="num">{{ s.inst|num }}/{{ s.n_inst }}</td><td class="num">{{ s.paid|money }}</td><td class="num">{{ s.due|money }}</td>
-        <td>{% if s.arrears %}<span class="pill no">متأخر {{ s.arrears|money }}</span>{% else %}<span class="pill ok">مسدد</span>{% endif %}</td></tr>{% endfor %}</tbody>
+        <td>{% if s.arrears %}<span class="pill no">متأخر {{ s.arrears|money }}</span>{% else %}<span class="pill ok">مسدد</span>{% endif %}</td>
+        <td><a class="btn line sm" href="{% url 'my_statement' s.year %}" target="_blank" rel="noopener">⬇ PDF {{ s.year }}</a></td></tr>{% endfor %}</tbody>
     </table></div>
     <h2 style="margin-top:24px">سجل دفعاتي</h2><div class="tablebox"><table>
       <thead><tr><th>التاريخ</th><th>السنة</th><th class="num">الدفعات</th><th class="num">المبلغ</th><th>الإيصال</th></tr></thead>

@@ -1,0 +1,19 @@
+{% extends "core/base.html" %}{% load core_extras %}
+{% block title %}الصفحة غير موجودة — {% endblock %}
+{% block content %}
+<section class="pw lg err-page">
+  <div class="pw-card lg-card">
+    <div class="lg-head">
+      <span class="lg-ico">{% icon "target" %}</span>
+      <p class="err-code">404</p>
+      <h1>الصفحة غير موجودة</h1>
+      <p>ربما تغير الرابط أو كتب بشكل خاطئ. يمكنك العودة إلى الصفحة الرئيسية أو تصفح أقسام الموقع.</p>
+    </div>
+    <div class="err-links">
+      <a class="btn blue" href="{% url 'home' %}">العودة إلى الرئيسية</a>
+      <a class="btn line" href="{% url 'achievements' %}">المنجزات</a>
+      <a class="btn line" href="{% url 'news' %}">الأخبار</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

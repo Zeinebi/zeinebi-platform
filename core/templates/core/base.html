@@ -15,16 +15,20 @@
 <meta property="og:url" content="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}">
 <meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'core/og.jpg' %}">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="{% static 'core/logo.webp' %}" type="image/webp">
+<link rel="icon" href="{% static 'core/logo-sm.webp' %}" type="image/webp">
+<link rel="apple-touch-icon" href="{% static 'core/apple-touch-icon.png' %}">
+<link rel="manifest" href="{% url 'manifest' %}">
+<meta name="theme-color" content="#0b74b0">
+<meta name="apple-mobile-web-app-title" content="مكتب شباب بلات">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{% static 'core/style.css' %}?v=32">
+<link rel="stylesheet" href="{% static 'core/style.css' %}?v=33">
 </head>
 <body>
 {% with u=request.resolver_match.url_name %}
 <header class="nav">
   <div class="wrap">
-    <a class="brand" href="{% url 'home' %}"><img class="logo" src="{% static 'core/logo.webp' %}" alt=""><span>مكتب شباب منظمة بلات</span></a>
+    <a class="brand" href="{% url 'home' %}"><img class="logo" src="{% static 'core/logo-sm.webp' %}" alt="" width="40" height="40"><span>مكتب شباب منظمة بلات</span></a>
     <button class="menu-btn" id="menuBtn" aria-label="القائمة" aria-expanded="false">☰</button>
     <nav class="links" id="nav">
       <a href="{% url 'home' %}" {% if u == 'home' %}class="active"{% endif %}>الرئيسية</a>
@@ -48,11 +52,36 @@
 
 <main>{% block content %}{% endblock %}</main>
 
-<footer><div class="wrap"><img src="{% static 'core/logo.webp' %}" alt=""><b>مكتب شباب منظمة بلات للتكافل الاجتماعي والتنمية</b></div></footer>
+<footer>
+  <div class="wrap">
+    <div class="ft-brand"><img src="{% static 'core/logo-sm.webp' %}" alt="" width="40" height="40"><b>مكتب شباب منظمة بلات للتكافل الاجتماعي والتنمية</b></div>
+    <nav class="ft-links" aria-label="روابط الموقع">
+      <a href="{% url 'home' %}">الرئيسية</a>
+      <a href="{% url 'about' %}">من نحن</a>
+      <a href="{% url 'achievements' %}">المنجزات</a>
+      <a href="{% url 'news' %}">الأخبار</a>
+      {% if user.is_authenticated %}<a href="{% url 'dashboard' %}">لوحتي</a>{% else %}<a href="{% url 'login' %}">دخول الأعضاء</a>{% endif %}
+    </nav>
+  </div>
+  <div class="wrap ft-copy">© {% now "Y" %} مكتب شباب منظمة بلات. جميع الحقوق محفوظة.</div>
+</footer>
 
 <script>
 const nav=document.getElementById("nav"), btn=document.getElementById("menuBtn");
 btn.onclick=()=>{const o=nav.classList.toggle("open");btn.textContent=o?"✕":"☰";btn.setAttribute("aria-expanded",o);};
+/* phones: each table row becomes a small card, every value with its column name */
+document.querySelectorAll(".tablebox table").forEach(t=>{
+  const heads=[...t.querySelectorAll("thead th")].map(th=>th.textContent.trim());
+  if(!heads.length)return;
+  t.classList.add("stack");
+  t.querySelectorAll("tbody tr, tfoot tr").forEach(tr=>{let i=0;
+    [...tr.children].forEach(td=>{const span=+(td.getAttribute("colspan")||1);
+      if(span===1&&heads[i])td.dataset.label=heads[i]; else if(span>1)td.classList.add("wide-cell");
+      i+=span;});});
+});
+/* phones: when editing (or after an error) go straight to the form, which sits under the table */
+const ff=document.querySelector("[data-focus]");
+if(ff&&matchMedia("(max-width:900px)").matches&&!location.hash)ff.scrollIntoView({block:"start"});
 </script>
 </body>
 </html>

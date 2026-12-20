@@ -10,6 +10,14 @@
       {% if is_finance %}<span class="pill mid">مسؤول المالية</span>{% endif %}
       {% if is_media %}<span class="pill brown">مسؤول الإعلام</span>{% endif %}{% endif %}
   </p>
+  {% if attention %}
+  <div class="attn" role="region" aria-label="يحتاج انتباهك">
+    <h2 class="attn-title">يحتاج انتباهك</h2>
+    <div class="attn-row">{% for a in attention %}
+      <a class="attn-item {{ a.cls }}" href="{{ a.href }}"><b>{{ a.value }}</b><span>{{ a.label }}</span><small>{{ a.note }}</small></a>
+    {% endfor %}</div>
+  </div>
+  {% endif %}
   {% if my_member %}
   <div class="grid g3" style="margin-bottom:20px">
     <div class="card due-card {% if not to_pay_total %}okc{% endif %}">
@@ -59,7 +67,7 @@
       <span class="tile-ico">{% icon "trophy" %}</span><h3 class="tile-title">المنجزات</h3>
       <span class="tile-sub">إضافة الإنجازات والأنشطة الجديدة.</span>{% icon "trophy" "tile-wm" %}</a>
     <a class="tile {% if unhandled %}t-red{% else %}t-brown{% endif %}" href="{% url 'inbox' %}">
-      <span class="tile-ico">{% icon "mail" %}</span><h3 class="tile-title">الرسائل</h3>
+      <span class="tile-ico">{% icon "mail" %}</span>{% if unhandled %}<span class="tile-badge" aria-label="{{ unhandled }} لم تعالج">{{ unhandled }}</span>{% endif %}<h3 class="tile-title">الرسائل</h3>
       <span class="tile-sub">الرسائل وطلبات كلمات المرور الجديدة.</span>{% icon "mail" "tile-wm" %}</a>
     {% else %}{# everyone else: read only #}
     <a class="tile t-brown" href="{% url 'news' %}">

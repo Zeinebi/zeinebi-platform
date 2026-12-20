@@ -37,7 +37,11 @@ def _secret_key():
 SECRET_KEY = _secret_key()
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get('DJANGO_DEBUG', '1') == '1'
+import sys
+
+# Off unless asked for: only `manage.py runserver` (local work) turns it on by default.
+DEBUG = os.environ.get('DJANGO_DEBUG', '1' if 'runserver' in sys.argv else '0') == '1'
+TESTING = 'test' in sys.argv
 
 ALLOWED_HOSTS = [h.strip() for h in os.environ.get('DJANGO_ALLOWED_HOSTS', '127.0.0.1,localhost').split(',') if h.strip()]
 
@@ -48,6 +52,7 @@ if not DEBUG:
     CSRF_COOKIE_SECURE = True
     CSRF_TRUSTED_ORIGINS = [f'https://{h}' for h in ALLOWED_HOSTS if h not in ('127.0.0.1', 'localhost')]
     SECURE_CONTENT_TYPE_NOSNIFF = True
+    SECURE_HSTS_SECONDS = 60 * 60 * 24 * 180  # browsers keep using HTTPS for 6 months
     SESSION_COOKIE_AGE = 60 * 60 * 24 * 14
 
 
@@ -155,5 +160,8 @@ LOGIN_REDIRECT_URL = 'dashboard'
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 BACKUP_DIR = BASE_DIR / 'backups'
+
+# shared by all web workers and kept across restarts (login and request limits)
+CACHES = {'default': {'BACKEND': 'django.core.cache.backends.db.DatabaseCache', 'LOCATION': 'site_cache'}}
 LOGOUT_REDIRECT_URL = 'home'
 STATIC_ROOT = BASE_DIR / 'staticfiles'

@@ -1,0 +1,18 @@
+{% extends "core/base.html" %}{% load core_extras %}
+{% block title %}لا تملك صلاحية — {% endblock %}
+{% block content %}
+<section class="pw lg err-page">
+  <div class="pw-card lg-card">
+    <div class="lg-head">
+      <span class="lg-ico">{% icon "lock" %}</span>
+      <p class="err-code">403</p>
+      <h1>لا تملك صلاحية فتح هذه الصفحة</h1>
+      <p>هذه الصفحة خاصة بدور آخر في المكتب. إن كنت تحتاجها، اطلب الصلاحية من المدير.</p>
+    </div>
+    <div class="err-links">
+      {% if user.is_authenticated %}<a class="btn blue" href="{% url 'dashboard' %}">العودة إلى لوحتي</a>{% else %}<a class="btn blue" href="{% url 'login' %}">دخول الأعضاء</a>{% endif %}
+      <a class="btn line" href="{% url 'home' %}">الرئيسية</a>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -3,6 +3,7 @@ import datetime
 import math
 
 from django.contrib import messages
+from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
 from django.db.models import Count, Q, Sum
@@ -201,7 +202,46 @@ def dashboard(request):
     if roles.has_role(u, roles.ADMIN):
         ctx["n_users"] = User.objects.filter(is_active=True).count()
         ctx["n_members"] = Member.objects.count()
+    ctx["attention"] = _attention(u)
     return render(request, "core/dashboard.html", ctx)
+
+
+def _attention(u):
+    """What needs the officer's attention now, as small linked counters (empty for plain members)."""
+    is_admin, is_fin, is_media = (roles.has_role(u, r) for r in (roles.ADMIN, roles.FINANCE, roles.MEDIA))
+    items = []
+    if is_admin:
+        n = Message.objects.filter(handled=False, kind=Message.RESET).count()
+        items.append({"label": "طلبات كلمة مرور تنتظر", "value": n, "cls": "no" if n else "ok",
+                      "note": "تحقق من الهوية ثم امنح كلمة مرور مؤقتة" if n else "لا توجد طلبات",
+                      "href": reverse("inbox") + "?kind=reset&state=open"})
+    if is_admin or is_media:
+        n = Message.objects.filter(handled=False).exclude(kind=Message.RESET).count()
+        if n:
+            items.append({"label": "رسائل لم تعالج", "value": n, "cls": "mid", "note": "في صندوق الوارد",
+                          "href": reverse("inbox") + "?state=open"})
+    if is_admin or is_fin:
+        today = timezone.localdate()
+        rows = _subs_rows(today.year)
+        n_late = sum(1 for r in rows if r["arrears"] > 0)
+        items.append({"label": f"أعضاء عليهم متأخرات {today.year}", "value": n_late, "cls": "no" if n_late else "ok",
+                      "note": f"من {len(rows)} عضوا نشطا",
+                      "href": reverse("finance_admin") + f"?year={today.year}&status=late"})
+        plan = SubscriptionYear.objects.filter(year=today.year).first()
+        insts = list(plan.installments.all()) if plan else []
+        cur = next((i for i in insts if i.start_date <= today <= i.end_date), None)
+        nxt = next((i for i in insts if i.start_date > today), None)
+        if cur is None and nxt is None:  # end of the year: the first installment of the next one
+            nplan = SubscriptionYear.objects.filter(year=today.year + 1).first()
+            nxt = nplan.installments.first() if nplan else None
+        if cur:
+            unpaid = len(subs.members_by_status(cur)[1])
+            items.append({"label": f"الدفعة {cur.ordinal}: لم يسددها بعد", "value": unpaid, "cls": "mid" if unpaid else "ok",
+                          "note": f"آخر أجل {cur.end_date:%d/%m/%Y}", "href": reverse("schedule_admin") + f"?year={today.year}"})
+        elif nxt:
+            items.append({"label": f"الدفعة {nxt.ordinal} من {nxt.plan.year} تبدأ في", "value": f"{nxt.start_date:%d/%m}", "cls": "bal",
+                          "note": f"وتنتهي في {nxt.end_date:%d/%m/%Y}", "href": reverse("schedule_admin") + f"?year={nxt.plan.year}"})
+    return items
 
 
 @login_required
@@ -307,6 +347,77 @@ def finance_admin(request):
         "tin": tin, "tout": tout, "balance": tin - tout,
         "donations_total": Donation.objects.filter(date__year=year).aggregate(s=Sum("amount"))["s"] or 0,
         "recent": Payment.objects.select_related("member")[:8],
+    })
+
+
+def _bulk_rows(year):
+    """Active members who still owe installments in `year`, with the price of each possible choice."""
+    from decimal import Decimal
+    plan = SubscriptionYear.objects.filter(year=year).first()
+    priced = plan is not None and plan.installments.exists()
+    n_inst = Decimal(n_installments(year))
+    rows = []
+    for m in Member.objects.filter(active=True).order_by("name"):
+        done = Decimal(m.year_installments(year))
+        left = n_inst - done
+        if left <= 0:
+            continue
+        opts, u = [], Decimal("0.5")
+        while u <= left:
+            price = plan.amount_for_units(m, done, u) if priced else int(u * m.installment_amount)
+            opts.append((str(u.normalize()), price))
+            u += Decimal("0.5")
+        default = "1" if left >= 1 else opts[0][0]
+        rows.append({"m": m, "done": done.normalize(), "left": left.normalize(), "total": n_inst.normalize(),
+                     "opts": opts, "default": default})
+    return rows
+
+
+@role_required(roles.FINANCE)
+def bulk_payments(request):
+    """Record the payments of several members at once (e.g. after a meeting): one receipt each."""
+    if not roles.can_edit_finance(request.user):
+        raise PermissionDenied
+    from decimal import Decimal
+    from django.db import transaction
+    today = timezone.localdate()
+    try:
+        year = int(request.POST.get("year") or request.GET.get("year") or today.year)
+    except ValueError:
+        year = today.year
+    rows = _bulk_rows(year)
+    if request.method == "POST":
+        by_id = {str(r["m"].pk): r for r in rows}
+        picked = [by_id[i] for i in request.POST.getlist("m") if i in by_id]
+        try:
+            date = datetime.date.fromisoformat(request.POST.get("date", ""))
+        except ValueError:
+            date = None
+        note = request.POST.get("note", "").strip()[:200]
+        bad = [r["m"].name for r in picked if request.POST.get(f"u_{r['m'].pk}") not in dict(r["opts"])]
+        if not picked:
+            messages.error(request, "اختر عضوا واحدا على الأقل.")
+        elif date is None or date > today:
+            messages.error(request, "تاريخ الدفع غير صحيح.")
+        elif bad:
+            messages.error(request, "عدد الدفعات غير صحيح للأعضاء: " + "، ".join(bad))
+        else:
+            total = 0
+            with transaction.atomic():
+                for r in picked:
+                    p = Payment(member=r["m"], year=year, installments=Decimal(request.POST[f"u_{r['m'].pk}"]),
+                                date=date, note=note, recorded_by=request.user)
+                    p.save()
+                    total += p.amount
+                    AuditLog.log(request.user, "تسجيل دفعة", p.member,
+                                 f"{p.receipt_no} — {p.year} — {p.installments.normalize()} دفعة — {p.amount} (تسجيل جماعي)")
+            messages.success(request, f"تم التسجيل. عدد الأعضاء: {len(picked)}، والمجموع: {total:,} أوقية، ولكل عضو إيصاله.".replace(",", " "))
+            return redirect(f"{reverse('finance_admin')}?year={year}")
+    years = sorted({today.year, today.year - 1, *SubscriptionYear.objects.values_list("year", flat=True)}, reverse=True)
+    return render(request, "core/bulk_payments.html", {
+        "rows": rows, "year": year, "years": years, "today": today,
+        "date": request.POST.get("date") or today.isoformat(), "note": request.POST.get("note", ""),
+        "checked": set(request.POST.getlist("m")),
     })
 
 
@@ -490,12 +601,21 @@ def export_csv(request, what):
 def inbox(request):
     if request.method == "POST":
         Message.objects.filter(pk=request.POST.get("id")).update(handled=True)
-        return redirect("inbox")
+        return redirect(request.get_full_path())
     qs = Message.objects.all()
+    kinds = Message.KIND_CHOICES
     if not roles.has_role(request.user, roles.ADMIN):
         qs = qs.exclude(kind=Message.RESET)
+        kinds = [k for k in kinds if k[0] != Message.RESET]
+    kind, state = request.GET.get("kind", ""), request.GET.get("state", "")
+    if kind in dict(kinds):
+        qs = qs.filter(kind=kind)
+    if state in ("open", "done"):
+        qs = qs.filter(handled=(state == "done"))
+    n_open = qs.filter(handled=False).count() if state != "done" else 0
     pg = paginate(request, qs, 10)
-    return render(request, "core/inbox.html", {"items": pg["page"], **pg})
+    return render(request, "core/inbox.html", {"items": pg["page"], "kinds": kinds, "kind": kind, "state": state,
+                                               "n_open": n_open, **pg})
 
 
 @role_required(roles.ADMIN)
@@ -958,12 +1078,41 @@ def schedule_admin(request):
     for r in log:
         r.still_unpaid = unpaid_now.get(r.installment_id, 0)
     return render(request, "core/schedule_admin.html", {
+        "group_msg": _group_message(plan, today, request),
         "year": year, "plan": plan, "formset": formset, "insts": insts, "log": log, "today": today,
         "years": list(SubscriptionYear.objects.order_by("year").values_list("year", flat=True)),
         "n_reminders": len(log), "n_recipients": sum(r.recipients for r in log),
         "n_members": Member.objects.filter(active=True).count(),
         "kind_labels": dict(Reminder.KIND_CHOICES), "next_year": max([today.year, *SubscriptionYear.objects.values_list("year", flat=True)]) + 1,
     })
+
+
+def _group_message(plan, today, request):
+    """Ready text for the members' WhatsApp group about the running (or next) installment.
+    No names in it: the finance officer copies it and posts it himself."""
+    if plan is None:
+        return None
+    insts = list(plan.installments.all())
+    inst = next((i for i in insts if i.start_date <= today <= i.end_date), None) \
+        or next((i for i in insts if i.start_date > today), None)
+    if inst is None:  # end of the year: the first installment of the next one
+        nplan = SubscriptionYear.objects.filter(year=plan.year + 1).first()
+        inst = nplan.installments.first() if nplan else None
+    if inst is None:
+        return None
+    plan = inst.plan
+    started = inst.start_date <= today
+    when = (f"فترة تسديدها مفتوحة الآن، وآخر أجل لها {inst.end_date:%d/%m/%Y}." if started else
+            f"تبدأ فترة تسديدها في {inst.start_date:%d/%m/%Y}، وآخر أجل لها {inst.end_date:%d/%m/%Y}.")
+    money = lambda n: f"{n:,}".replace(",", " ")
+    text = (f"السلام عليكم ورحمة الله وبركاته،\n"
+            f"تذكير من مكتب شباب منظمة بلات للتكافل الاجتماعي والتنمية:\n"
+            f"الدفعة {inst.ordinal} من اشتراكات سنة {plan.year} {when}\n"
+            f"قيمة الدفعة: {money(inst.amount_500)} أوقية لفئة 500، و{money(inst.amount_1000)} أوقية لفئة 1000.\n"
+            f"يرجى التسديد لدى مسؤول المالية. ويمكن لكل عضو متابعة حالته في المنصة:\n"
+            f"{request.build_absolute_uri('/')}\n"
+            f"شكرا لكم.")
+    return {"inst": inst, "text": text}
 
 
 def _cron_token():
@@ -1007,6 +1156,20 @@ def receipt(request, pk):
     return resp
 
 
+@login_required
+def my_statement(request, year):
+    """The logged-in member's own yearly statement (PDF): installments, payments and totals."""
+    m = getattr(request.user, "member", None)
+    if m is None:
+        raise PermissionDenied
+    if not (2000 <= year <= timezone.localdate().year + 1):
+        raise Http404
+    from .statement import statement_pdf
+    resp = HttpResponse(statement_pdf(m, year), content_type="application/pdf")
+    resp["Content-Disposition"] = f'inline; filename="statement-{year}.pdf"'
+    return resp
+
+
 @role_required(roles.ADMIN)
 def audit(request):
     qs = AuditLog.objects.select_related("user")
@@ -1023,13 +1186,71 @@ def audit(request):
                                                "n_shown": qs.count(), **pg})
 
 
+def manifest(request):
+    """Lets members add the site to their phone's home screen, with the office logo."""
+    import json
+    from django.templatetags.static import static
+    data = {
+        "name": "مكتب شباب منظمة بلات للتكافل الاجتماعي والتنمية", "short_name": "مكتب شباب بلات",
+        "lang": "ar", "dir": "rtl", "start_url": "/", "scope": "/", "display": "standalone",
+        "background_color": "#ffffff", "theme_color": "#0b74b0",
+        "icons": [{"src": static("core/icon-192.png"), "sizes": "192x192", "type": "image/png"},
+                  {"src": static("core/icon-512.png"), "sizes": "512x512", "type": "image/png"},
+                  {"src": static("core/icon-maskable-512.png"), "sizes": "512x512", "type": "image/png",
+                   "purpose": "maskable"}],
+    }
+    resp = HttpResponse(json.dumps(data, ensure_ascii=False), content_type="application/manifest+json; charset=utf-8")
+    resp["Cache-Control"] = "public, max-age=86400"
+    return resp
+
+
+# ---------------- login with a limit on wrong passwords ----------------
+LOGIN_LOCK_MINUTES = 15
+LOGIN_LIMITS = (("user-ip", 5), ("user", 10), ("ip", 20))  # failed attempts allowed per 15 minutes
+
+
+def client_ip(request):
+    return (request.META.get("HTTP_X_REAL_IP") or request.META.get("REMOTE_ADDR") or "").strip()
+
+
+def _login_keys(request):
+    name = (request.POST.get("username") or "").strip().lower()[:150]
+    ip = client_ip(request)
+    return {"user-ip": f"login:{name}:{ip}", "user": f"login-u:{name}", "ip": f"login-ip:{ip}"}
+
+
+class LoginView(auth_views.LoginView):
+    """Django's login page, locked for 15 minutes after repeated wrong passwords
+    (5 per account and device, 10 per account, 20 per device)."""
+
+    def post(self, request, *args, **kwargs):
+        from django.core.cache import cache
+        keys = _login_keys(request)
+        if any(cache.get(keys[k], 0) >= limit for k, limit in LOGIN_LIMITS):
+            form = self.get_form()
+            return self.render_to_response(self.get_context_data(form=form, locked=LOGIN_LOCK_MINUTES))
+        return super().post(request, *args, **kwargs)
+
+    def form_invalid(self, form):
+        from django.core.cache import cache
+        for key in _login_keys(self.request).values():
+            cache.set(key, cache.get(key, 0) + 1, LOGIN_LOCK_MINUTES * 60)
+        return super().form_invalid(form)
+
+    def form_valid(self, form):
+        from django.core.cache import cache
+        keys = _login_keys(self.request)
+        cache.delete_many([keys["user-ip"], keys["user"]])
+        return super().form_valid(form)
+
+
 def password_request(request):
     """No e-mail on file: the member asks the director, who gives a new temporary password."""
     from .forms import PasswordRequestForm
     form = PasswordRequestForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
         d = form.cleaned_data
-        key = f"pwreq-{request.META.get('REMOTE_ADDR', '')}"
+        key = f"pwreq-{client_ip(request)}"
         from django.core.cache import cache
         if cache.get(key, 0) >= 3:
             messages.error(request, "لقد أرسلت عدة طلبات. انتظر قليلا أو تواصل مع المدير مباشرة.")

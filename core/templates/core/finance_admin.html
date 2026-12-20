@@ -11,14 +11,15 @@
   <div class="grid split">
     <div>
       <form class="toolbar" method="get">
-        <select name="year" onchange="this.form.submit()">{% for y in years %}<option {% if y == year %}selected{% endif %}>{{ y }}</option>{% endfor %}</select>
-        <input type="search" name="q" value="{{ q }}" placeholder="ابحث بالاسم…">
-        <select name="status" onchange="this.form.submit()">
+        <select name="year" onchange="this.form.submit()" aria-label="السنة">{% for y in years %}<option {% if y == year %}selected{% endif %}>{{ y }}</option>{% endfor %}</select>
+        <input type="search" name="q" value="{{ q }}" placeholder="ابحث بالاسم…" aria-label="بحث بالاسم">
+        <select name="status" onchange="this.form.submit()" aria-label="فرز حسب الحالة">
           <option value="all" {% if status == 'all' %}selected{% endif %}>كل الأعضاء</option>
           <option value="late" {% if status == 'late' %}selected{% endif %}>المتأخرون</option>
           <option value="ok" {% if status == 'ok' %}selected{% endif %}>المسددون</option>
         </select>
         <button class="btn line sm">بحث</button>
+        {% if can_edit %}<a class="btn gold sm only-narrow" href="#form">+ تسجيل دفعة</a>{% endif %}
         <span class="no-print" style="margin-inline-start:auto;display:flex;gap:6px;flex-wrap:wrap">
           <a class="btn line sm" href="{% url 'export_csv' 'subscriptions' %}?year={{ year }}">⬇ Excel الاشتراكات</a>
           <a class="btn line sm" href="{% url 'export_csv' 'ledger' %}">⬇ Excel الحسابات</a>
@@ -35,7 +36,8 @@
       {% include "core/_pagination.html" %}
     </div>
     <div>
-      {% if can_edit %}<div class="card"><h3>تسجيل دفعة</h3><form class="f" method="post">{% csrf_token %}{{ form.as_p }}<button class="btn blue">تسجيل</button></form></div>{% endif %}
+      {% if can_edit %}<div class="card form-card" id="form"{% if form.errors %} data-focus{% endif %}><h3>تسجيل دفعة</h3>
+        <p class="muted" style="font-size:.88rem;margin:-4px 0 10px">عدة أعضاء دفعوا معا؟ <a href="{% url 'bulk_payments' %}?year={{ year }}">تسجيل جماعي ←</a></p><form class="f" method="post">{% csrf_token %}{{ form.as_p }}<button class="btn blue">تسجيل</button></form></div>{% endif %}
       <div class="card" {% if can_edit %}style="margin-top:18px"{% endif %}><h3>آخر الدفعات</h3><table><tbody>{% for p in recent %}<tr><td>{{ p.member.name }}</td><td class="num">{{ p.amount|money }}</td><td><a href="{% url 'receipt' p.pk %}" target="_blank">{{ p.receipt_no }}</a></td></tr>{% endfor %}</tbody></table>
         <p style="margin-top:10px"><a href="{% url 'manage' 'payments' %}">{% if can_edit %}كل الدفعات وتعديلها{% else %}كل الدفعات{% endif %} ←</a></p></div>
     </div>

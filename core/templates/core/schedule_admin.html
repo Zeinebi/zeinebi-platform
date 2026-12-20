@@ -5,7 +5,7 @@
   <p class="lead">ينشئ النظام تلقائيا إعلان تذكير داخلي عند حلول موعد كل تذكير، ولا يراه إلا الأعضاء الذين لم يسددوا تلك الدفعة، ويختفي عن العضو بمجرد تسجيل تسديده.</p>
 
   <form class="toolbar" method="get">
-    <select name="year" onchange="this.form.submit()">{% for y in years %}<option {% if y == year %}selected{% endif %}>{{ y }}</option>{% endfor %}</select>
+    <select name="year" onchange="this.form.submit()" aria-label="السنة">{% for y in years %}<option {% if y == year %}selected{% endif %}>{{ y }}</option>{% endfor %}</select>
     <a class="btn line sm" href="{% url 'finance_admin' %}?year={{ year }}">إدارة الاشتراكات ←</a>
   </form>
 
@@ -67,7 +67,16 @@
     </div>
 
     <div>
-      <div class="card"><h3>إعدادات سنة {{ year }}</h3>
+      {% if group_msg %}<div class="card group-msg"><h3>رسالة تذكير للمجموعة</h3>
+        <p class="muted" style="font-size:.88rem">نص جاهز عن الدفعة {{ group_msg.inst.ordinal }}، دون أسماء. انسخه وأرسله بنفسك في مجموعة الأعضاء.</p>
+        <label for="group-text" class="sr-only">نص رسالة التذكير</label>
+        <textarea id="group-text" rows="8" readonly>{{ group_msg.text }}</textarea>
+        <button type="button" class="btn blue sm" id="copy-group">نسخ الرسالة</button>
+        <span class="muted copy-ok" id="copy-ok" role="status"></span>
+      </div>
+      <script>document.getElementById("copy-group").onclick=async()=>{const t=document.getElementById("group-text"),ok=document.getElementById("copy-ok");
+        try{await navigator.clipboard.writeText(t.value)}catch(e){t.select();document.execCommand("copy")}ok.textContent="تم النسخ ✓";setTimeout(()=>ok.textContent="",3000)};</script>{% endif %}
+      <div class="card"{% if group_msg %} style="margin-top:18px"{% endif %}><h3>إعدادات سنة {{ year }}</h3>
         <form class="f" method="post">{% csrf_token %}
           <input type="hidden" name="action" value="settings"><input type="hidden" name="year" value="{{ year }}">
           <p><label for="id_count">عدد الدفعات في السنة</label><input id="id_count" type="number" name="count" min="1" max="12" value="{{ insts|length }}"></p>

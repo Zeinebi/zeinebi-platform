@@ -1,4 +1,4 @@
-"""Weekly copy of the SQLite database into BACKUP_DIR (owner-readable only), last 8 kept."""
+"""Daily copy of the SQLite database into BACKUP_DIR (owner-readable only), last 14 kept."""
 import datetime
 import os
 import sqlite3
@@ -6,8 +6,8 @@ import sqlite3
 from django.conf import settings
 from django.db import connection
 
-KEEP = 8
-EVERY_DAYS = 7
+KEEP = 14
+EVERY_DAYS = 1
 
 
 def backups():
@@ -16,7 +16,7 @@ def backups():
 
 
 def backup_db(force=False, today=None):
-    """Make a backup if the last one is a week old (or `force`). Returns its path, or None."""
+    """Make a backup if there is none for today yet (or `force`). Returns its path, or None."""
     if connection.vendor != "sqlite":
         return None
     today = today or datetime.date.today()

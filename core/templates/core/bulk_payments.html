@@ -1,0 +1,58 @@
+{% extends "core/base.html" %}{% load core_extras %}
+{% block title %}تسجيل دفعات جماعية — {% endblock %}
+{% block content %}<section><div class="wrap">
+  <div class="eyebrow">مسؤول المالية</div><h1 class="page">تسجيل دفعات جماعية</h1>
+  <p class="lead">اختر الأعضاء الذين سلموك المبلغ، وعدد الدفعات لكل عضو، ثم سجل الكل مرة واحدة. يحسب المبلغ تلقائيا، ويحصل كل عضو على إيصاله.</p>
+
+  <form class="toolbar" method="get">
+    <select name="year" onchange="this.form.submit()" aria-label="سنة الاشتراك">
+      {% for y in years %}<option value="{{ y }}" {% if y == year %}selected{% endif %}>اشتراكات {{ y }}</option>{% endfor %}
+    </select>
+    <noscript><button class="btn line sm">عرض</button></noscript>
+    <a class="btn line sm" style="margin-inline-start:auto" href="{% url 'finance_admin' %}?year={{ year }}">→ إدارة الاشتراكات</a>
+  </form>
+
+  {% if rows %}
+  <form method="post" class="f bulk-form" id="bulk">{% csrf_token %}
+    <input type="hidden" name="year" value="{{ year }}">
+    <div class="bulk-meta">
+      <p><label for="id_date">تاريخ الدفع</label><input type="date" id="id_date" name="date" value="{{ date }}" max="{{ today|date:'Y-m-d' }}" required></p>
+      <p><label for="id_note">ملاحظة (اختيارية، تضاف لكل الدفعات)</label><input id="id_note" name="note" maxlength="200" value="{{ note }}" placeholder="مثال: اجتماع 20/12"></p>
+    </div>
+    <div class="tablebox"><table>
+      <thead><tr><th><input type="checkbox" id="all" aria-label="تحديد الكل"></th><th>العضو</th><th>الفئة</th><th class="num">المسدد</th><th>عدد الدفعات</th><th class="num">المبلغ</th></tr></thead>
+      <tbody>{% for r in rows %}<tr>
+        <td><input type="checkbox" name="m" value="{{ r.m.pk }}" id="m{{ r.m.pk }}" {% if r.m.pk|stringformat:"s" in checked %}checked{% endif %}></td>
+        <td><label for="m{{ r.m.pk }}">{{ r.m.name }}</label></td>
+        <td>{{ r.m.category|money }}</td>
+        <td class="num">{{ r.done|num }} من {{ r.total|num }}</td>
+        <td><select name="u_{{ r.m.pk }}" aria-label="عدد دفعات {{ r.m.name }}">
+          {% for u, price in r.opts %}<option value="{{ u }}" data-price="{{ price }}" {% if u == r.default %}selected{% endif %}>{{ u|num }}</option>{% endfor %}
+        </select></td>
+        <td class="num"><b class="price"></b></td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    <div class="bulk-bar">
+      <span id="bulk-sum" role="status">لم تختر أي عضو بعد.</span>
+      <button class="btn blue" id="bulk-go" disabled>تسجيل الدفعات</button>
+    </div>
+  </form>
+  <script>
+  (function(){
+    const f=document.getElementById("bulk"), all=document.getElementById("all"), sum=document.getElementById("bulk-sum"), go=document.getElementById("bulk-go");
+    const money=n=>String(n).replace(/\B(?=(\d{3})+(?!\d))/g," ");
+    const members=n=>n===1?"عضو واحد":n===2?"عضوان":(n%100>=3&&n%100<=10)?`${n} أعضاء`:`${n} عضوا`;
+    function update(){let n=0,t=0;
+      f.querySelectorAll("tbody tr").forEach(tr=>{const cb=tr.querySelector("input[name=m]"),sel=tr.querySelector("select"),p=+sel.selectedOptions[0].dataset.price;
+        tr.querySelector(".price").textContent=money(p);tr.classList.toggle("row-on",cb.checked);if(cb.checked){n++;t+=p}});
+      sum.textContent=n?`المحدد: ${members(n)} — المجموع: ${money(t)} أوقية`:"لم تختر أي عضو بعد.";go.disabled=!n;f.dataset.n=members(n);f.dataset.t=money(t);}
+    f.addEventListener("change",update);
+    all.onchange=()=>{f.querySelectorAll("input[name=m]").forEach(cb=>cb.checked=all.checked);update()};
+    f.onsubmit=()=>confirm(`تسجيل دفعات ${f.dataset.n} بمجموع ${f.dataset.t} أوقية؟`);
+    update();
+  })();
+  </script>
+  {% else %}
+  <div class="card"><p>كل الأعضاء النشطين سددوا كل دفعات سنة {{ year }}. ✓</p></div>
+  {% endif %}
+</div></section>{% endblock %}

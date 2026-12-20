@@ -1,0 +1,29 @@
+{% load static %}<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>خطأ مؤقت — مكتب شباب منظمة بلات</title>
+<style>
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f8fb;color:#1c2630;
+       font-family:"IBM Plex Sans Arabic",Tahoma,Arial,sans-serif;padding:20px;box-sizing:border-box}
+  .box{max-width:460px;background:#fff;border-radius:18px;border-inline-start:4px solid #0b74b0;
+       box-shadow:0 10px 30px rgba(10,79,122,.08);padding:32px 26px;text-align:center}
+  img{width:72px;height:72px;border-radius:50%}
+  .code{margin:14px 0 0;color:#0b74b0;font-weight:700;font-size:.95rem}
+  h1{font-size:1.35rem;margin:6px 0 10px}
+  p{color:#5d6b78;line-height:1.8;margin:0 0 20px}
+  a{display:inline-block;background:#0b74b0;color:#fff;text-decoration:none;font-weight:700;padding:10px 22px;border-radius:12px}
+</style>
+</head>
+<body>
+<div class="box">
+  <img src="{% static 'core/logo-sm.webp' %}" alt="شعار مكتب شباب منظمة بلات">
+  <p class="code">500</p>
+  <h1>حدث خطأ مؤقت</h1>
+  <p>نعتذر، لم تكتمل العملية بسبب خطأ في الخادم. أعد المحاولة بعد قليل، وإن تكرر الخطأ فأخبر المدير.</p>
+  <a href="/">العودة إلى الرئيسية</a>
+</div>
+</body>
+</html>

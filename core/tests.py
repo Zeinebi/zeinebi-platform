@@ -473,7 +473,8 @@ class SubscriptionScheduleTests(TestCase):
     def visible_titles(self, key):
         self.client.force_login(self.users[key])
         from .views import _visible_news
-        return list(_visible_news(self.users[key]).filter(reminder__isnull=False)
+        # only the test years: a page view may also run today's real reminders (fallback trigger)
+        return list(_visible_news(self.users[key]).filter(reminder__installment__plan__year__gte=self.Y)
                     .values_list("reminder__kind", "reminder__installment__number"))
 
     # ----- schedule -----
@@ -522,7 +523,7 @@ class SubscriptionScheduleTests(TestCase):
         self.assertIn("الأولى", created[0].news.body)
         self.assertEqual(subs.run_reminders(self.d(1, 1)), [])  # no duplicate
         self.assertEqual(subs.run_reminders(self.d(1, 5)), [])
-        self.assertEqual(Reminder.objects.count(), 1)
+        self.assertEqual(Reminder.objects.filter(installment__plan__year__gte=self.Y).count(), 1)
         self.assertEqual(self.visible_titles("late"), [(Reminder.FIRST, 1)])
         self.assertEqual(self.visible_titles("half"), [(Reminder.FIRST, 1)])
         self.assertEqual(self.visible_titles("paid"), [])
@@ -536,7 +537,7 @@ class SubscriptionScheduleTests(TestCase):
         self.assertEqual(self.visible_titles("late"), [])
         self.assertNotIn("الدفعة الأولى من اشتراكات سنة", self.client.get(reverse("news")).content.decode())
         # the announcement and its log stay for the bureau
-        self.assertEqual(Reminder.objects.count(), 1)
+        self.assertEqual(Reminder.objects.filter(installment__plan__year__gte=self.Y).count(), 1)
         self.assertTrue(News.objects.filter(reminder__isnull=False).exists())
         # partial payment does not hide it
         self.assertEqual(self.visible_titles("half"), [(Reminder.FIRST, 1)])
@@ -746,7 +747,7 @@ class ImprovementsTests(TestCase):
         self.assertIn("تسجيل دفعة", html)
 
     # 4. backup
-    def test_weekly_backup(self):
+    def test_daily_backup(self):
         import datetime
         from django.db import connection
         from .backup import backup_db
@@ -756,8 +757,12 @@ class ImprovementsTests(TestCase):
                 self.skipTest("in-memory test database")
             first = backup_db(today=datetime.date(2027, 1, 1))
             self.assertTrue(first and first.exists())
-            self.assertIsNone(backup_db(today=datetime.date(2027, 1, 3)))  # less than a week
-            self.assertIsNotNone(backup_db(today=datetime.date(2027, 1, 8)))
+            self.assertIsNone(backup_db(today=datetime.date(2027, 1, 1)))  # already one today
+            self.assertIsNotNone(backup_db(today=datetime.date(2027, 1, 2)))
+            for day in range(3, 25):
+                backup_db(today=datetime.date(2027, 1, day))
+            from .backup import backups
+            self.assertEqual(len(backups()), 14)  # the oldest are removed
 
     # 5. receipts
     def test_receipt_access(self):
@@ -878,3 +883,135 @@ class ImprovementsTests(TestCase):
         self.assertIn("<urlset", self.client.get("/sitemap.xml").content.decode())
         self.login(self.member_user)
         self.assertIn('content="noindex"', self.client.get(reverse("dashboard")).content.decode())
+
+
+from django.utils import timezone  # noqa: E402
+
+from .models import LedgerEntry  # noqa: E402
+
+
+class SiteReviewTests(TestCase):
+    """Full-site review (Dec 2026): error pages, login limit, dashboard, statement, bulk payments..."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed", "--reset", "--no-file", stdout=io.StringIO())
+
+    def login(self, username):
+        self.client.force_login(User.objects.get(username=username))
+
+    def test_error_pages_are_arabic(self):
+        r = self.client.get("/no-such-page/")
+        self.assertEqual(r.status_code, 404)
+        html = r.content.decode()
+        self.assertIn("الصفحة غير موجودة", html)
+        self.assertIn('href="/"', html)
+        self.login("member")
+        r = self.client.get(reverse("members_admin"))
+        self.assertEqual(r.status_code, 403)
+        self.assertIn("لا تملك صلاحية", r.content.decode())
+        from django.template.loader import render_to_string
+        self.assertIn("حدث خطأ مؤقت", render_to_string("500.html"))
+
+    def test_login_locked_after_wrong_passwords(self):
+        url = reverse("login")
+        for _ in range(5):
+            r = self.client.post(url, {"username": "member", "password": "wrong-password"})
+            self.assertIn("غير صحيحة", r.content.decode())
+        u = User.objects.get(username="member")
+        u.set_password("Right-pass-2026")
+        u.save()
+        r = self.client.post(url, {"username": "member", "password": "Right-pass-2026"})
+        self.assertEqual(r.status_code, 200)  # still locked, even with the right password
+        self.assertIn("تم إيقاف الدخول مؤقتا", r.content.decode())
+        self.assertFalse(r.wsgi_request.user.is_authenticated)
+        from django.core.cache import cache
+        cache.clear()
+        r = self.client.post(url, {"username": "member", "password": "Right-pass-2026"})
+        self.assertEqual(r.status_code, 302)  # unlocked after the waiting time
+
+    def test_footer_manifest_and_small_logo(self):
+        html = self.client.get(reverse("home")).content.decode()
+        self.assertIn('class="ft-links"', html)
+        self.assertIn(f"© {timezone.localdate().year}", html)
+        self.assertIn("logo-sm.webp", html)
+        self.assertIn('rel="manifest"', html)
+        r = self.client.get(reverse("manifest"))
+        self.assertEqual(r.status_code, 200)
+        import json
+        data = json.loads(r.content.decode())
+        self.assertEqual(data["display"], "standalone")
+        self.assertEqual(len(data["icons"]), 3)
+
+    def test_dashboard_attention_panel(self):
+        self.login("admin")
+        Message.objects.create(kind=Message.RESET, name="عضو", phone="22000000", body="طلب")
+        html = self.client.get(reverse("dashboard")).content.decode()
+        self.assertIn("يحتاج انتباهك", html)
+        self.assertIn("طلبات كلمة مرور تنتظر", html)
+        self.assertIn("tile-badge", html)
+        self.login("finance")
+        html = self.client.get(reverse("dashboard")).content.decode()
+        self.assertIn("أعضاء عليهم متأخرات", html)
+        self.assertNotIn("طلبات كلمة مرور تنتظر", html)
+        self.login("member")
+        self.assertNotIn("يحتاج انتباهك", self.client.get(reverse("dashboard")).content.decode())
+
+    def test_inbox_filters(self):
+        Message.objects.create(kind=Message.RESET, name="أ", body="طلب", handled=False)
+        Message.objects.create(kind=Message.RESET, name="ب", body="طلب", handled=True)
+        self.login("admin")
+        r = self.client.get(reverse("inbox"), {"kind": "reset", "state": "open"})
+        self.assertEqual([m.name for m in r.context["items"]], ["أ"])
+        r = self.client.get(reverse("inbox"), {"state": "done"})
+        self.assertTrue(all(m.handled for m in r.context["items"]))
+
+    def test_member_statement_pdf(self):
+        self.login("member")
+        year = timezone.localdate().year
+        r = self.client.get(reverse("my_statement", args=[year]))
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.content.startswith(b"%PDF"))
+        self.assertIn(reverse("my_statement", args=[year]), self.client.get(reverse("my_space")).content.decode())
+        self.login("media")  # no member linked to this account
+        if not hasattr(User.objects.get(username="media"), "member"):
+            self.assertEqual(self.client.get(reverse("my_statement", args=[year])).status_code, 403)
+
+    def test_bulk_payments(self):
+        year = timezone.localdate().year
+        url = reverse("bulk_payments")
+        self.login("admin")  # the director sees the money but does not record it
+        self.assertEqual(self.client.get(url).status_code, 403)
+        self.login("finance")
+        r = self.client.get(url, {"year": year})
+        self.assertEqual(r.status_code, 200)
+        rows = r.context["rows"][:2]
+        self.assertEqual(len(rows), 2)
+        before = Payment.objects.count()
+        data = {"year": year, "date": timezone.localdate().isoformat(), "note": "اجتماع",
+                "m": [rows[0]["m"].pk, rows[1]["m"].pk],
+                f"u_{rows[0]['m'].pk}": rows[0]["opts"][0][0], f"u_{rows[1]['m'].pk}": "99"}
+        r = self.client.post(url, data)
+        self.assertEqual(Payment.objects.count(), before)  # a wrong count stops everything
+        self.assertIn("عدد الدفعات غير صحيح", r.content.decode())
+        data[f"u_{rows[1]['m'].pk}"] = rows[1]["opts"][0][0]
+        r = self.client.post(url, data)
+        self.assertEqual(r.status_code, 302)
+        self.assertEqual(Payment.objects.count(), before + 2)
+        p = Payment.objects.filter(member=rows[0]["m"]).order_by("-id").first()
+        self.assertEqual(p.amount, rows[0]["opts"][0][1])
+        self.assertEqual(p.note, "اجتماع")
+        self.assertTrue(AuditLog.objects.filter(details__contains="تسجيل جماعي").exists())
+
+    def test_group_message_and_form_jump(self):
+        self.login("finance")
+        html = self.client.get(reverse("schedule_admin")).content.decode()
+        self.assertIn("رسالة تذكير للمجموعة", html)
+        self.assertIn("يرجى التسديد لدى مسؤول المالية", html)
+        html = self.client.get(reverse("manage", args=["ledger"])).content.decode()
+        self.assertIn('id="form"', html)
+        self.assertIn('href="#form"', html)
+        self.assertIn('aria-label="بحث في', html)
+        p = LedgerEntry.objects.first()
+        html = self.client.get(reverse("manage", args=["ledger"]), {"edit": p.pk}).content.decode()
+        self.assertIn("data-focus", html)

@@ -19,4 +19,4 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS(f"OK — {len(created)} reminder(s) created."))
         path = backup_db()
         if path:
-            self.stdout.write(f"Weekly backup: {path.name}")
+            self.stdout.write(f"Daily backup: {path.name}")
