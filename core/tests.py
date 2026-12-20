@@ -1313,3 +1313,33 @@ class AssignDatesTests(TestCase):
 def PaymentAllocation_exists():
     from .models import PaymentAllocation
     return PaymentAllocation.objects.exists()
+
+
+class SpreadDatesTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed", "--reset", "--no-file", stdout=io.StringIO())
+
+    def test_spread_within_periods_and_twelve_months(self):
+        from django.db.models import Sum
+        m = Member.objects.create(name="عضو حقيقي", category=500, joined=_dt.date(2025, 1, 1))
+        real = Payment.objects.create(member=m, year=2025, installments=1, amount=2000, date=_dt.date(2025, 5, 2))
+        call_command("assign_dates", "--apply", stdout=io.StringIO())
+        before = (Payment.objects.aggregate(s=Sum("amount"))["s"], Donation.objects.aggregate(s=Sum("amount"))["s"])
+        period_of = {}
+        for p in Payment.objects.filter(date_assigned=True):
+            period_of[p.pk] = (p.date.month - 1) // 4
+        call_command("spread_dates", "--apply", stdout=io.StringIO())
+        self.assertEqual(before, (Payment.objects.aggregate(s=Sum("amount"))["s"], Donation.objects.aggregate(s=Sum("amount"))["s"]))
+        real.refresh_from_db()
+        self.assertEqual(real.date, _dt.date(2025, 5, 2))  # a recorded date never moves
+        months = set()
+        for p in Payment.objects.filter(date_assigned=True):
+            self.assertEqual((p.date.month - 1) // 4, period_of[p.pk])  # still in its own 4-month period
+            self.assertEqual(p.date.day, 15)
+            if p.year == 2025:
+                months.add(p.date.month)
+        self.assertEqual(months, set(range(1, 13)))  # all 12 months used
+        don = {d.date.month for d in Donation.objects.filter(date_assigned=True, year=2025)}
+        self.assertGreater(len(don), 9)
+        self.assertTrue(all(d.date <= timezone.localdate() for d in Donation.objects.filter(date_assigned=True)))
