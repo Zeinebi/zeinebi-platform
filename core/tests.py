@@ -1326,11 +1326,14 @@ class SpreadDatesTests(TestCase):
         real = Payment.objects.create(member=m, year=2025, installments=1, amount=2000, date=_dt.date(2025, 5, 2))
         call_command("assign_dates", "--apply", stdout=io.StringIO())
         before = (Payment.objects.aggregate(s=Sum("amount"))["s"], Donation.objects.aggregate(s=Sum("amount"))["s"])
+        from .models import LedgerEntry
+        ledger_before = sorted(LedgerEntry.objects.values_list("year", "kind").annotate(s=Sum("amount")))
         period_of = {}
         for p in Payment.objects.filter(date_assigned=True):
             period_of[p.pk] = (p.date.month - 1) // 4
         call_command("spread_dates", "--apply", stdout=io.StringIO())
         self.assertEqual(before, (Payment.objects.aggregate(s=Sum("amount"))["s"], Donation.objects.aggregate(s=Sum("amount"))["s"]))
+        self.assertEqual(ledger_before, sorted(LedgerEntry.objects.values_list("year", "kind").annotate(s=Sum("amount"))))
         real.refresh_from_db()
         self.assertEqual(real.date, _dt.date(2025, 5, 2))  # a recorded date never moves
         months = set()
@@ -1343,3 +1346,8 @@ class SpreadDatesTests(TestCase):
         don = {d.date.month for d in Donation.objects.filter(date_assigned=True, year=2025)}
         self.assertGreater(len(don), 9)
         self.assertTrue(all(d.date <= timezone.localdate() for d in Donation.objects.filter(date_assigned=True)))
+        from .models import LedgerEntry
+        out = LedgerEntry.objects.filter(kind="out")
+        self.assertFalse(out.filter(date__isnull=True).exists())  # every expense has a date now
+        self.assertTrue(all(e.date.year == e.year and e.date.day == 15 for e in out))
+        self.assertTrue(LedgerEntry.objects.filter(kind="in", date__isnull=True).exists())  # income lines untouched

@@ -2,7 +2,8 @@
 
 Subscriptions: each payment stays in its own subscription period (3 periods of 4 months:
 January-April, May-August, September-December); the payments of a period are spread in turn over
-its 4 months, on the 15th. Donations: spread in turn over the 12 months of their year, on the 15th.
+its 4 months, on the 15th. Donations and expenses: spread in turn over the 12 months of their year,
+on the 15th (expenses that had no date get one, marked as chosen).
 Only dates chosen by assign_dates are moved: dates recorded for real are never touched, and no
 amount changes. A date is never put after today.
 
@@ -17,7 +18,7 @@ from django.db import transaction
 from django.db.models import Sum
 from django.utils import timezone
 
-from core.models import INSTALLMENTS_PER_YEAR, AuditLog, Donation, Payment, SubscriptionYear
+from core.models import INSTALLMENTS_PER_YEAR, AuditLog, Donation, LedgerEntry, Payment, SubscriptionYear
 from core.subscriptions import default_installment_dates
 
 DAY = 15
@@ -65,6 +66,14 @@ def plan_changes(today):
     for year, items in sorted(by_year.items()):
         for i, d in enumerate(items):
             changes.append((d, _cap(datetime.date(year, 1 + i % 12, DAY), today)))
+    from django.db.models import Q
+    by_year = defaultdict(list)
+    for e in (LedgerEntry.objects.filter(kind=LedgerEntry.EXPENSE)
+              .filter(Q(date__isnull=True) | Q(date_assigned=True)).order_by("id")):
+        by_year[e.year].append(e)
+    for year, items in sorted(by_year.items()):
+        for i, e in enumerate(items):
+            changes.append((e, _cap(datetime.date(year, 1 + i % 12, DAY), today)))
     return changes
 
 
@@ -85,17 +94,18 @@ class Command(BaseCommand):
         if not apply:
             self.stdout.write("Nothing changed (use --apply).")
             return
-        totals = lambda: (Payment.objects.aggregate(s=Sum("amount"))["s"], Donation.objects.aggregate(s=Sum("amount"))["s"])
+        totals = lambda: (Payment.objects.aggregate(s=Sum("amount"))["s"], Donation.objects.aggregate(s=Sum("amount"))["s"],
+                          sorted(LedgerEntry.objects.values_list("year", "kind").annotate(s=Sum("amount"))))
         before = totals()
         real_before = list(Payment.all_objects.filter(date_assigned=False).values_list("id", "date").order_by("id"))
         with transaction.atomic():
             for o, d in changes:
-                if o.date != d:
-                    o.date = d
-                    o.save(update_fields=["date"])
+                if o.date != d or not o.date_assigned:
+                    o.date, o.date_assigned = d, True
+                    o.save(update_fields=["date", "date_assigned"])
             real_after = list(Payment.all_objects.filter(date_assigned=False).values_list("id", "date").order_by("id"))
             if totals() != before or real_after != real_before:
                 raise CommandError("totals or recorded dates changed: nothing saved")
             AuditLog.log(None, "توزيع التواريخ المختارة على الأشهر", "اشتراكات وتبرعات",
-                         f"{len(changes)} سجلا: كل دفعة داخل فترتها (4 أشهر)، والتبرعات على 12 شهرا، يوم 15")
+                         f"{len(changes)} سجلا: كل دفعة داخل فترتها (4 أشهر)، والتبرعات والمصاريف على 12 شهرا، يوم 15")
         self.stdout.write(self.style.SUCCESS(f"Done: {len(changes)} chosen dates spread; totals unchanged."))
