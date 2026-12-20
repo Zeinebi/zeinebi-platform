@@ -932,7 +932,6 @@ class SiteReviewTests(TestCase):
 
     def test_footer_manifest_and_small_logo(self):
         html = self.client.get(reverse("home")).content.decode()
-        self.assertIn('class="ft-links"', html)
         self.assertIn(f"© {timezone.localdate().year}", html)
         self.assertIn("logo-sm.webp", html)
         self.assertIn('rel="manifest"', html)

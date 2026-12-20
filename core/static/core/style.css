@@ -767,14 +767,6 @@ svg.chart rect:hover{opacity:.8}
 .form-card{scroll-margin-top:76px}
 a:focus-visible,button:focus-visible,.btn:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 
-/* footer: name, page links, year */
-footer{padding:24px 0 18px}
-footer .wrap{justify-content:space-between;flex-wrap:wrap;row-gap:12px}
-footer .ft-brand{display:flex;align-items:center;gap:10px}
-footer .ft-links{display:flex;flex-wrap:wrap;gap:4px 16px}
-footer .ft-links a{color:#d6e9f5;text-decoration:none;font-size:.9rem;padding:4px 0}
-footer .ft-links a:hover{color:#fff;text-decoration:underline}
-footer .ft-copy{display:block;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.14);font-size:.84rem;color:#a9cbe2}
 
 /* error pages */
 .err-code{margin:0 0 2px;color:var(--blue);font-weight:800;font-size:1rem;letter-spacing:1px}
@@ -836,5 +828,4 @@ footer .ft-copy{display:block;margin-top:14px;padding-top:12px;border-top:1px so
   .attn-item{padding:11px 12px}
   .attn-item b{font-size:1.3rem}
   .attn-item span{font-size:.9rem}
-  footer .ft-links{gap:2px 14px}
 }
