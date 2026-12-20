@@ -142,18 +142,19 @@ def finance(request):
     income, expense, tin, tout = _ledger(sel)
     y = sel or today.year
     from .monthly import money_by_month
-    inc_m, est_m, out_m = [0] * 12, [0] * 12, [0] * 12
+    inc_m, don_m, est_m, out_m = [0] * 12, [0] * 12, [0] * 12, [0] * 12
     for m, (real, est) in money_by_month(y).items():
         inc_m[m - 1] += real
         est_m[m - 1] += est
     for d, a in Donation.objects.filter(date__year=y).values_list("date", "amount"):
-        inc_m[d.month - 1] += a
+        don_m[d.month - 1] += a
     for d, a in LedgerEntry.objects.filter(kind="out", date__year=y).values_list("date", "amount"):
         out_m[d.month - 1] += a
-    last = max([i for i in range(12) if inc_m[i] or est_m[i] or out_m[i]] + [today.month - 1 if y == today.year else 11])
-    ser = [("الاشتراكات والتبرعات", inc_m[:last + 1], ch.BLUE)]
+    last = max([i for i in range(12) if inc_m[i] or don_m[i] or est_m[i] or out_m[i]] + [today.month - 1 if y == today.year else 11])
+    ser = [("الاشتراكات", inc_m[:last + 1], ch.BLUE)]
     if any(est_m):
         ser.append(("اشتراكات بتاريخ تقديري", est_m[:last + 1], "#8fc1e3"))
+    ser.append(("التبرعات", don_m[:last + 1], ch.GREEN))
     ser.append(("المصاريف", out_m[:last + 1], ch.RED))
     return render(request, "core/finance.html", {
         "income": income, "expense": expense, "tin": tin, "tout": tout, "balance": tin - tout, "chart_year": y,
