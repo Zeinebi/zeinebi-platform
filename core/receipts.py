@@ -172,7 +172,8 @@ def receipt_pdf(p):
         ("الفئة", f"{_money(p.member.category)} أوقية / شهر"),
         ("سنة الاشتراك", str(p.year)),
         ("عدد الدفعات", str(p.installments.normalize()).replace(".", ",")),
-        ("تاريخ التسديد", p.date.strftime("%d/%m/%Y") if p.date else "غير محدد (سجل من التقرير السنوي)"),
+        ("تاريخ التسديد", p.date.strftime("%d/%m/%Y") if p.date else
+         (f"غير محدد — تقديري: {p.estimated_label}" if p.estimated_label else "غير محدد (من التقرير السنوي)")),
         ("المسجل", recorder),
     ]
     colw = (W - 2 * M - 6 * mm) / 2

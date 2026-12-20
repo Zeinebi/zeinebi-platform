@@ -186,7 +186,7 @@ def statement_pdf(member, year):
     rows = [[p.date_label, p.receipt_no, str(p.installments.normalize()).replace(".", ","),
              _money(p.amount), p.note[:40] or "—"] for p in pays]
     y = table("الدفعات المسددة", ["التاريخ", "رقم الإيصال", "عدد الدفعات", "المبلغ", "ملاحظة"],
-              [0.17, 0.22, 0.15, 0.16, 0.3], rows, y)
+              [0.27, 0.2, 0.13, 0.14, 0.26], rows, y)
 
     footer(page)
     c.showPage()

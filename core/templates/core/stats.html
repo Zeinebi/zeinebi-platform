@@ -10,7 +10,7 @@
 
   <div class="grid g2 charts">
     <div class="card chart-card wide-2"><h3>منحنى التحصيل {{ chart_year }}</h3>
-      <p class="muted">مجموع الاشتراكات المحصلة منذ يناير، مقارنة بما كان متوقعا حسب جدول الدفعات.{% if collect_gap %} الفرق حتى الآن: <b class="neg">{{ collect_gap|money }}</b> أوقية.{% endif %}</p>
+      <p class="muted">مجموع الاشتراكات المحصلة منذ يناير، مقارنة بما كان متوقعا حسب جدول الدفعات. الدفعات التي لا يعرف تاريخها محسوبة تقديريا في الشهر الأول من فترتها، ومنحناها منفصل عن التواريخ الحقيقية.{% if collect_gap %} الفرق حتى الآن: <b class="neg">{{ collect_gap|money }}</b> أوقية.{% endif %}</p>
       {{ c_collect_legend }}<div class="chart-scroll">{{ c_collect }}</div></div>
     <div class="card chart-card"><h3>حالة الأعضاء في {{ chart_year }}</h3>
       <p class="muted">الأعضاء النشطون حسب ما سددوه من المستحق عليهم حتى اليوم.</p>{{ c_status }}</div>

@@ -17,7 +17,7 @@ from django.utils import timezone
 from . import roles
 from .forms import AccountForm, DonationForm, LedgerForm, MemberForm, PaymentEditForm, PaymentForm, ProfileForm
 from .models import (INSTALLMENTS_PER_YEAR, AccountFlag, Achievement, AuditLog, achievement_year_choices, achievement_years, Donation, Installment,
-                     LedgerEntry, Member, Message, News, Payment, Reminder, SubscriptionYear)
+                     LedgerEntry, Member, Message, News, Payment, PaymentAllocation, Reminder, SubscriptionYear)
 from .roles import role_required
 from . import subscriptions as subs
 
@@ -141,14 +141,20 @@ def finance(request):
     sel = int(sel) if sel.isdigit() and int(sel) in years else None
     income, expense, tin, tout = _ledger(sel)
     y = sel or today.year
-    inc_m, out_m = [0] * 12, [0] * 12
-    for qs in (Payment.objects.filter(date__year=y), Donation.objects.filter(date__year=y)):
-        for d, a in qs.values_list("date", "amount"):
-            inc_m[d.month - 1] += a
+    from .monthly import money_by_month
+    inc_m, est_m, out_m = [0] * 12, [0] * 12, [0] * 12
+    for m, (real, est) in money_by_month(y).items():
+        inc_m[m - 1] += real
+        est_m[m - 1] += est
+    for d, a in Donation.objects.filter(date__year=y).values_list("date", "amount"):
+        inc_m[d.month - 1] += a
     for d, a in LedgerEntry.objects.filter(kind="out", date__year=y).values_list("date", "amount"):
         out_m[d.month - 1] += a
-    last = max([i for i in range(12) if inc_m[i] or out_m[i]] + [today.month - 1 if y == today.year else 11])
-    ser = [("الاشتراكات والتبرعات", inc_m[:last + 1], ch.BLUE), ("المصاريف", out_m[:last + 1], ch.RED)]
+    last = max([i for i in range(12) if inc_m[i] or est_m[i] or out_m[i]] + [today.month - 1 if y == today.year else 11])
+    ser = [("الاشتراكات والتبرعات", inc_m[:last + 1], ch.BLUE)]
+    if any(est_m):
+        ser.append(("اشتراكات بتاريخ تقديري", est_m[:last + 1], "#8fc1e3"))
+    ser.append(("المصاريف", out_m[:last + 1], ch.RED))
     return render(request, "core/finance.html", {
         "income": income, "expense": expense, "tin": tin, "tout": tout, "balance": tin - tout, "chart_year": y,
         "years": years, "sel": sel, "balance_label": f"رصيد سنة {sel}" if sel else "الرصيد الحالي",
@@ -158,8 +164,8 @@ def finance(request):
                            for i, r in enumerate(expense)], ch.short(tout), "المصاريف", label="المصاريف حسب البند", unit="أوقية", stack=True),
         "c_month": ch.bars(MONTHS_AR[:last + 1], ser, height=280, label="المداخيل والمصاريف شهريا", show_values=False, width=960),
         "c_month_legend": ch.legend([(n, c) for n, _, c in ser]),
-        "n_undated": (Payment.objects.filter(year=y, date__isnull=True).count()
-                      + Donation.objects.filter(year=y, date__isnull=True).count()
+        "n_estimated": Payment.objects.filter(year=y, date__isnull=True).count(),
+        "n_undated": (Donation.objects.filter(year=y, date__isnull=True).count()
                       + LedgerEntry.objects.filter(year=y, kind="out", date__isnull=True).count()),
     })
 
@@ -296,7 +302,7 @@ def my_space(request):
     my_years = ch.bars([str(s["year"]) for s in yrs], ser, height=200, label="ما دفعته في كل سنة")
     my_years_legend = ch.legend([(n, c) for n, _, c in ser])
     return render(request, "core/my_space.html", {
-        "m": m, "form": form, "summary": summary, "payments": Payment.all_objects.filter(member=m).select_related("recorded_by"),
+        "m": m, "form": form, "summary": summary, "payments": Payment.all_objects.filter(member=m).select_related("recorded_by").prefetch_related("allocations"),
         "donations": m.donations.all(), "schedule": schedule,
         "internal_news": internal, "progress": progress, "my_years": my_years, "my_years_legend": my_years_legend,
         "total_arrears": sum(s["arrears"] for s in summary),
@@ -594,10 +600,11 @@ def export_csv(request, what):
                         inst.end_date.strftime("%d/%m/%Y")])
     elif what == "payments":  # full history: every payment, cancelled ones included
         w.writerow(["الإيصال", "العضو", "سنة الاشتراك", "عدد الدفعات", "المبلغ", "تاريخ الدفع الفعلي",
-                    "تاريخ التسجيل في المنصة", "المسجل", "الحالة", "ملاحظة"])
-        for p in Payment.all_objects.filter(year=year).select_related("member", "recorded_by").order_by(F("date").asc(nulls_first=True), "id"):
+                    "الشهر التقديري (للإحصائيات فقط)", "تاريخ التسجيل في المنصة", "المسجل", "الحالة", "ملاحظة"])
+        for p in (Payment.all_objects.filter(year=year).select_related("member", "recorded_by")
+                  .prefetch_related("allocations").order_by(F("date").asc(nulls_first=True), "id")):
             w.writerow([p.receipt_no, p.member.name, p.year, p.installments, p.amount,
-                        p.date.isoformat() if p.date else "غير محدد",
+                        p.date.isoformat() if p.date else "غير محدد", p.estimated_label,
                         timezone.localtime(p.recorded_at).strftime("%Y-%m-%d %H:%M") if p.recorded_at else "",
                         p.recorded_by.username if p.recorded_by else "استيراد من التقرير",
                         "ملغاة: " + p.cancel_reason if p.cancelled else "سارية", p.note])
@@ -655,6 +662,10 @@ def stats(request):
     months = {}
     for row in Payment.objects.filter(date__gte=start).annotate(m=TruncMonth("date")).values("m").annotate(s=Sum("amount")):
         months.setdefault(row["m"], {"subs": 0, "in": 0, "out": 0})["subs"] = row["s"]
+    # payments without a real date: in the estimated month of their period
+    for row in (PaymentAllocation.objects.filter(month__gte=start, payment__cancelled=False)
+                .values("month").annotate(s=Sum("amount"))):
+        months.setdefault(row["month"], {"subs": 0, "in": 0, "out": 0})["subs"] += row["s"]
     for row in Donation.objects.filter(date__gte=start).annotate(m=TruncMonth("date")).values("m").annotate(s=Sum("amount")):
         months.setdefault(row["m"], {"subs": 0, "in": 0, "out": 0})["in"] += row["s"]
     # ledger income lines are yearly summaries (previous balance, total subscriptions...), not monthly
@@ -698,10 +709,12 @@ def _stats_charts(today, month_rows, by_cat):
     out = {"chart_year": y}
 
     # 1. collection curve: cumulative subscriptions received vs expected, January -> this month
-    paid_m = [0] * 12
+    paid_m, est_m = [0] * 12, [0] * 12
     for d, a in Payment.objects.filter(year=y, date__isnull=False).values_list("date", "amount"):
         m = 0 if d.year < y else (11 if d.year > y else d.month - 1)
         paid_m[m] += a
+    for d, a in PaymentAllocation.objects.filter(year=y, payment__cancelled=False).values_list("month", "amount"):
+        est_m[min(max(d.month - 1, 0), 11) if d.year == y else (0 if d.year < y else 11)] += a
     plan = SubscriptionYear.objects.filter(year=y).first()
     exp_m = [0] * 12
     if plan:
@@ -711,11 +724,14 @@ def _stats_charts(today, month_rows, by_cat):
             if inst.start_date.year == y:
                 exp_m[inst.start_date.month - 1] += inst.amount_500 * n500 + inst.amount_1000 * n1000
     upto = today.month
-    cum_paid, cum_exp, a, b = [], [], 0, 0
+    cum_paid, cum_exp, cum_all, a, b, c = [], [], [], 0, 0, 0
     for i in range(upto):
-        a += paid_m[i]; b += exp_m[i]
-        cum_paid.append(a); cum_exp.append(b)
-    series = [("المحصل فعلا", cum_paid, ch.BLUE, False)]
+        a += paid_m[i]; b += exp_m[i]; c += paid_m[i] + est_m[i]
+        cum_paid.append(a); cum_exp.append(b); cum_all.append(c)
+    series = [("المحصل بتواريخ حقيقية", cum_paid, ch.BLUE, False)]
+    if any(est_m):
+        series.insert(0, ("المحصل مع التوزيع التقديري", cum_all, "#8fc1e3", False))
+        a = c
     if plan:
         series.append(("المتوقع حسب جدول الدفعات", cum_exp, ch.GOLD, True))
     out["c_collect"] = ch.lines(MONTHS_AR[:upto], series, label="منحنى التحصيل", width=960, height=300)
@@ -859,13 +875,15 @@ RESOURCES = {
                   sorted(set(Payment.objects.values_list("year", flat=True)) | {timezone.localdate().year},
                          reverse=True)]),
                  ("nodate", "كل التواريخ", lambda: [("1", "بلا تاريخ دفع حقيقي"), ("0", "بتاريخ دفع معروف")])],
-        queryset=lambda: Payment.all_objects.select_related("member", "recorded_by"),
+        queryset=lambda: Payment.all_objects.select_related("member", "recorded_by").prefetch_related("allocations"),
         cancel_only=True, form=PaymentEditForm,
         columns=[("الإيصال", lambda o: format_html('<a href="{}">{}</a>', reverse("receipt", args=[o.pk]), o.receipt_no), ""),
                  ("العضو", lambda o: o.member.name, ""), ("السنة", lambda o: o.year, "num"),
                  ("الدفعات", lambda o: o.installments.normalize(), "num"), ("المبلغ", lambda o: _m(o.amount), "num"),
                  ("تاريخ الدفع", lambda o: o.date.strftime("%Y-%m-%d") if o.date else
-                  format_html('<span class="pill brown" title="{}">غير محدد</span>', "سجل من التقرير السنوي بلا تاريخ دفع حقيقي"), ""),
+                  format_html('<span class="pill est-pill" title="{}">{}</span>',
+                              "منقولة من التقرير السنوي بلا تاريخ دفع حقيقي؛ الشهر تقديري لتنظيم الإحصائيات",
+                              o.date_label), ""),
                  ("الحالة", lambda o: format_html('<span class="pill no" title="{}">ملغاة</span>', o.cancel_reason)
                   if o.cancelled else format_html('<span class="pill ok">{}</span>', "سارية"), ""),
                  ("المسجل", lambda o: o.recorded_by.username if o.recorded_by else "—", "")],
@@ -1369,19 +1387,29 @@ def finance_monthly(request):
     for r in rows:
         r["name"] = MONTHS_AR[r["month"] - 1]
         r["drop"] = -r["change"] if r["change"] and r["change"] < 0 else 0
+        r["pct_abs"] = abs(r["pct"]) if r["pct"] is not None else None
     labels = [r["name"] for r in rows]
     ctx = {"year": year, "years": years, **st}
     if rows:
-        ser = [("المحصل في الشهر", [r["amount"] for r in rows], ch.BLUE)]
-        ctx["c_months"] = ch.bars(labels, ser, height=260, width=960, label="الاشتراكات المحصلة كل شهر")
-        lines = [("المحصل فعلا (تراكمي)", [r["cum_paid"] for r in rows], ch.BLUE, False)]
+        ser = [("بتاريخ حقيقي", [r["real"] for r in rows], ch.BLUE)]
+        if st["total_est"]:
+            ser.append(("تقديري (دفعات بلا تاريخ)", [r["estimated"] for r in rows], "#8fc1e3"))
+        ctx["c_months"] = ch.bars(labels, ser, height=260, width=960, label="الاشتراكات المحصلة كل شهر",
+                                  show_values=False)
+        ctx["c_months_legend"] = ch.legend([(n, c) for n, _, c in ser])
+        lines = [("المحصل: حقيقي + تقديري (تراكمي)", [r["cum_paid"] for r in rows], ch.BLUE, False)]
+        if st["total_est"]:
+            lines.append(("بتواريخ حقيقية فقط (تراكمي)", [r["cum_real"] for r in rows], "#6b7c8c", True))
         if st["has_plan"]:
             lines.append(("المستحق حسب جدول الدفعات (تراكمي)", [r["cum_due"] for r in rows], ch.GOLD, True))
         ctx["c_cum"] = ch.lines(labels, lines, height=280, width=960, label=f"تطور اشتراكات {year}")
         ctx["c_cum_legend"] = ch.legend([(n, c, d) for n, _, c, d in lines])
-        ser = [("في الموعد", [r["ok"] for r in rows], ch.GREEN), ("متأخرون", [r["late"] for r in rows], ch.RED)]
+        ser = [("في الموعد", [r["ok"] for r in rows], ch.GREEN)]
+        if any(r["ok_est"] for r in rows):
+            ser.append(("في الموعد حسب التقدير", [r["ok_est"] for r in rows], "#8fd1ae"))
+        ser.append(("متأخرون", [r["late"] for r in rows], ch.RED))
         if any(r["unknown"] for r in rows):
-            ser.append(("غير معروف (دفعات بلا تاريخ)", [r["unknown"] for r in rows], "#9aa7b3"))
+            ser.append(("غير معروف", [r["unknown"] for r in rows], "#9aa7b3"))
         ctx["c_status"] = ch.bars(labels, ser, height=240, width=960, label="حالة الأعضاء في نهاية كل شهر", unit="عضو")
         ctx["c_status_legend"] = ch.legend([(n, c) for n, _, c in ser])
     return render(request, "core/finance_monthly.html", ctx)

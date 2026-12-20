@@ -75,6 +75,63 @@ def ensure_plans(today=None):
     return [create_plan(y) for y in years if not SubscriptionYear.objects.filter(year=y).exists()]
 
 
+# ---------------- estimated months (payments without a real date) ----------------
+def period_months(year):
+    """[(period number, first day of its first month)] for `year`: from its schedule, or the
+    default 3 periods of 4 months (January, May, September) when the year has none."""
+    plan = SubscriptionYear.objects.filter(year=year).first()
+    insts = list(plan.installments.order_by("number")) if plan else []
+    if insts:
+        return [(i.number, i.start_date.replace(day=1)) for i in insts]
+    n = INSTALLMENTS_PER_YEAR
+    return [(k, default_installment_dates(year, k, n)["start_date"]) for k in range(1, n + 1)]
+
+
+def rebuild_allocations(member_id, year):
+    """Recompute the estimated months of `member`'s payments of `year` that have no real date.
+
+    The member's payments cover the periods in the order they were recorded; an undated payment
+    is split over the periods it covers, each share in the first month of its period. Payments
+    with a real date are counted on that date and get no estimate; cancelled ones get nothing."""
+    from .models import Payment, PaymentAllocation
+    PaymentAllocation.objects.filter(payment__member_id=member_id, year=year).delete()
+    periods = period_months(year)
+    if not periods:
+        return []
+    done, rows = Decimal(0), []
+    for p in Payment.objects.filter(member_id=member_id, year=year).order_by("id"):
+        start, end = done, done + Decimal(p.installments)
+        done = end
+        if p.date is not None or end <= start:
+            continue
+        shares = []
+        for idx, (num, month) in enumerate(periods):
+            lo, hi = Decimal(idx), Decimal(idx + 1)
+            if idx == len(periods) - 1:
+                hi = max(hi, end)  # more than the year's periods: the rest goes to the last one
+            u = min(end, hi) - max(start, lo)
+            if u > 0:
+                shares.append((num, month, u))
+        total_u, left = end - start, p.amount
+        for i, (num, month, u) in enumerate(shares):
+            amt = left if i == len(shares) - 1 else int(round(p.amount * u / total_u))
+            left -= amt
+            rows.append(PaymentAllocation(payment=p, year=year, period=num, units=u, amount=amt, month=month))
+    PaymentAllocation.objects.bulk_create(rows)
+    return rows
+
+
+def rebuild_all_allocations(year=None):
+    from .models import Payment
+    pairs = Payment.all_objects.values_list("member_id", "year").distinct()
+    if year:
+        pairs = pairs.filter(year=year)
+    n = 0
+    for member_id, y in set(pairs):
+        n += len(rebuild_allocations(member_id, y))
+    return n
+
+
 # ---------------- member status ----------------
 def paid_units(member, year):
     return member.year_installments(year)

@@ -130,12 +130,57 @@ class Payment(models.Model):
 
     @property
     def date_label(self):
-        return self.date.strftime("%d/%m/%Y") if self.date else "غير محدد"
+        """Real date, or the estimated month(s) clearly marked as such."""
+        if self.date:
+            return self.date.strftime("%d/%m/%Y")
+        est = self.estimated_label
+        return f"تقديري: {est}" if est else "غير محدد"
+
+    @property
+    def estimated_label(self):
+        """Estimated month(s) of a payment without a real date, e.g. «يناير، مايو 2026»."""
+        if self.date or not self.pk:
+            return ""
+        months = sorted({a.month for a in self.allocations.all()})
+        if not months:
+            return ""
+        years = {m.year for m in months}
+        names = "، ".join(MONTHS_AR[m.month - 1] + ("" if len(years) == 1 else f" {m.year}") for m in months)
+        return f"{names} {months[0].year}" if len(years) == 1 else names
 
     def cancel(self, user, reason):
         self.cancelled, self.cancel_reason = True, reason[:200]
         self.cancelled_by, self.cancelled_at = user, timezone.now()
         self.save(update_fields=["cancelled", "cancel_reason", "cancelled_by", "cancelled_at"])
+
+
+MONTHS_AR = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو", "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"]
+
+
+class PaymentAllocation(models.Model):
+    """ESTIMATED month of a paid installment whose real payment date is not known.
+
+    Old records (imported from the yearly reports) have no payment date. So that the monthly
+    statistics are spread over the year instead of piled in one month, each such payment is split
+    over the subscription periods it covers (the year has 3 periods of 4 months), and each share is
+    placed in the first month of its period. These rows are always estimates: the payment's own
+    date stays empty, real dates are never touched, and a payment that was not made gets nothing.
+    They are rebuilt automatically from the payments (subscriptions.rebuild_allocations)."""
+    payment = models.ForeignKey(Payment, on_delete=models.CASCADE, related_name="allocations", verbose_name="الدفعة")
+    year = models.PositiveIntegerField("سنة الاشتراك")
+    period = models.PositiveSmallIntegerField("فترة الاشتراك")
+    units = models.DecimalField("الجزء من الفترة", max_digits=3, decimal_places=1)
+    amount = models.PositiveIntegerField("المبلغ المنسوب (أوقية قديمة)")
+    month = models.DateField("الشهر المعتمد (تقديري)", help_text="أول يوم من الشهر")
+    estimated = models.BooleanField("تقديري", default=True, editable=False)
+
+    class Meta:
+        verbose_name = "توزيع تقديري لدفعة"
+        verbose_name_plural = "التوزيع التقديري للدفعات بلا تاريخ"
+        ordering = ["month", "payment_id"]
+
+    def __str__(self):
+        return f"{self.payment} — الفترة {self.period} — {self.month:%m/%Y} (تقديري)"
 
 
 class Donation(models.Model):

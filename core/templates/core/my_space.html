@@ -33,7 +33,7 @@
     </table></div>
     <h2 style="margin-top:24px">سجل دفعاتي</h2><div class="tablebox"><table>
       <thead><tr><th>التاريخ</th><th>السنة</th><th class="num">الدفعات</th><th class="num">المبلغ</th><th>الإيصال</th></tr></thead>
-      <tbody>{% for p in payments %}<tr{% if p.cancelled %} class="cancelled"{% endif %}><td>{% if p.date %}{{ p.date|date:"d/m/Y" }}{% else %}<span class="muted" title="سجل قديم من التقرير السنوي، بلا تاريخ دفع">غير محدد</span>{% endif %}</td><td>{{ p.year }}</td><td class="num">{{ p.installments|num }}</td><td class="num">{{ p.amount|money }}</td>
+      <tbody>{% for p in payments %}<tr{% if p.cancelled %} class="cancelled"{% endif %}><td>{% if p.date %}{{ p.date|date:"d/m/Y" }}{% else %}<span class="est" title="سجل قديم من التقرير السنوي، بلا تاريخ دفع حقيقي: الشهر تقديري">{{ p.date_label }}</span>{% endif %}</td><td>{{ p.year }}</td><td class="num">{{ p.installments|num }}</td><td class="num">{{ p.amount|money }}</td>
         <td>{% if p.cancelled %}<span class="pill no" title="{{ p.cancel_reason }}">ملغاة</span>{% else %}<a class="btn line sm" href="{% url 'receipt' p.pk %}" target="_blank">⬇ {{ p.receipt_no }}</a>{% endif %}</td></tr>
       {% empty %}<tr><td colspan="5">لا توجد دفعات مسجلة.</td></tr>{% endfor %}</tbody></table></div>
     {% if donations %}<h2 style="margin-top:24px">تبرعاتي</h2><div class="tablebox"><table><tbody>{% for d in donations %}<tr><td>{{ d.campaign }}</td><td>{{ d.year }}</td><td class="num">{{ d.amount|money }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}

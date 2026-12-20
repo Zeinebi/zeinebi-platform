@@ -1035,7 +1035,7 @@ class RealPaymentDatesTests(TestCase):
         self.assertFalse(imported.filter(date__isnull=False).exists())
         p = imported.first()
         self.assertEqual(p.receipt_no, f"R-{p.year}-{p.pk:05d}")  # receipt numbers unchanged
-        self.assertEqual(p.date_label, "غير محدد")
+        self.assertTrue(p.date_label.startswith("تقديري: "))  # estimated month, never a real date
 
     def test_migration_clears_only_placeholder_dates(self):
         import importlib
@@ -1061,8 +1061,10 @@ class RealPaymentDatesTests(TestCase):
         self.assertEqual(len(rows), 6)  # January -> June
         self.assertEqual(rows[2]["amount"], 2000)
         self.assertEqual(rows[3]["amount"], 4000)
-        self.assertEqual(rows[1]["amount"] + rows[4]["amount"] + rows[5]["amount"] + rows[6]["amount"], 0)
-        self.assertEqual(st["total"], 6000)  # the undated payment is in no month
+        self.assertEqual(rows[1]["amount"] + rows[4]["amount"] + rows[6]["amount"], 0)
+        # the undated payment covers b's 2nd period (May-August): estimated in May, apart from the real
+        self.assertEqual((st["total"], st["total_real"], st["total_est"]), (10000, 6000, 4000))
+        self.assertEqual((rows[5]["real"], rows[5]["estimated"]), (0, 4000))
         self.assertEqual((st["undated_n"], st["undated_sum"]), (1, 4000))
         self.assertEqual((rows[3]["change"], rows[3]["pct"]), (2000, 100))
         self.assertEqual((rows[2]["payers"], rows[2]["n_payments"]), (1, 1))
@@ -1080,8 +1082,9 @@ class RealPaymentDatesTests(TestCase):
         Payment.objects.create(member=self.a, year=self.Y, installments=1, date=None)
         st = monthly.year_stats(self.Y, today=_dt.date(2031, 5, 10))
         may = st["rows"][4]
-        self.assertEqual(may["unknown"], 1)  # a: paid, but we don't know when
-        self.assertGreaterEqual(may["late"], 1)  # b: nothing paid
+        self.assertEqual(may["ok_est"], 1)  # a: on time only according to the estimated month
+        self.assertEqual(may["unknown"], 0)
+        self.assertGreaterEqual(may["late"], 1)  # b: nothing paid -> never counted as paid
 
     def test_payment_form_requires_real_date_and_keeps_it(self):
         from .forms import PaymentEditForm, PaymentForm
@@ -1108,11 +1111,11 @@ class RealPaymentDatesTests(TestCase):
         r = self.client.get(reverse("finance_monthly"), {"year": year})
         self.assertEqual(r.status_code, 200)
         html = r.content.decode()
-        self.assertIn("بلا تاريخ دفع", html)
+        self.assertIn("بتاريخ تقديري", html)
         self.assertIn("حالة الأعضاء في نهاية كل شهر", html)
         r = self.client.get(reverse("manage", args=["payments"]), {"nodate": "1"})
         self.assertTrue(all(o["cells"] for o in r.context["rows"]))
-        self.assertIn("غير محدد", r.content.decode())
+        self.assertIn("تقديري:", r.content.decode())
         p = Payment.objects.filter(date__isnull=True).first()
         self.assertEqual(self.client.get(reverse("receipt", args=[p.pk])).status_code, 200)
         csv_text = self.client.get(reverse("export_csv", args=["payments"]), {"year": p.year}).content.decode("utf-8")
@@ -1182,3 +1185,72 @@ class LedgerDonationDatesTests(TestCase):
         self.assertTrue(f.is_valid(), f.errors)
         self.assertEqual(f.save().date, _dt.date(2026, 2, 1))  # filled once verified
         self.assertEqual(LedgerEntry.objects.filter(pk=e.pk).count(), 1)
+
+
+
+class EstimatedMonthsTests(TestCase):
+    """Undated paid installments: placed in the first month of their period, always marked estimated."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed", "--reset", "--no-file", stdout=io.StringIO())
+
+    def setUp(self):
+        from .models import PaymentAllocation
+        self.A = PaymentAllocation
+        self.m = Member.objects.create(name="عضو تجربة", category=500, joined=_dt.date(2024, 1, 1))
+
+    def shares(self, p):
+        return [(a.period, a.units, a.amount, a.month) for a in self.A.objects.filter(payment=p).order_by("period")]
+
+    def test_full_year_split_over_three_periods(self):
+        p = Payment.objects.create(member=self.m, year=2024, installments=3, amount=6000, date=None)
+        self.assertEqual(self.shares(p), [(1, 1, 2000, _dt.date(2024, 1, 1)), (2, 1, 2000, _dt.date(2024, 5, 1)),
+                                          (3, 1, 2000, _dt.date(2024, 9, 1))])
+        self.assertEqual(p.date_label, "تقديري: يناير، مايو، سبتمبر 2024")
+        self.assertIsNone(Payment.objects.get(pk=p.pk).date)  # the real date stays empty
+
+    def test_follows_earlier_payments_and_half_installments(self):
+        Payment.objects.create(member=self.m, year=2024, installments=1, date=_dt.date(2024, 2, 1))
+        p = Payment.objects.create(member=self.m, year=2024, installments=_D("1.5"), amount=3000, date=None)
+        self.assertEqual(self.shares(p), [(2, 1, 2000, _dt.date(2024, 5, 1)), (3, _D("0.5"), 1000, _dt.date(2024, 9, 1))])
+
+    def test_real_date_replaces_estimate_and_cancel_removes_it(self):
+        p = Payment.objects.create(member=self.m, year=2024, installments=2, amount=4000, date=None)
+        self.assertEqual(len(self.shares(p)), 2)
+        p.date = _dt.date(2024, 3, 3)
+        p.save()
+        self.assertEqual(self.shares(p), [])
+        q = Payment.objects.create(member=self.m, year=2024, installments=1, amount=2000, date=None)
+        self.assertEqual(self.shares(q)[0][0], 3)  # after the 2 real installments
+        q.cancel(User.objects.get(username="finance"), "خطأ")
+        self.assertEqual(self.shares(q), [])
+
+    def test_imported_payments_all_estimated_and_totals_kept(self):
+        from django.db.models import Sum
+        undated = Payment.objects.filter(date__isnull=True)
+        self.assertTrue(undated.exists())
+        self.assertFalse(undated.exclude(pk__in=self.A.objects.values("payment")).exists())
+        self.assertEqual(self.A.objects.aggregate(s=Sum("amount"))["s"], undated.aggregate(s=Sum("amount"))["s"])
+        self.assertTrue(all(a.estimated for a in self.A.objects.all()))
+        self.assertTrue(all(a.month.day == 1 and a.month.month in (1, 5, 9) for a in self.A.objects.all()))
+
+    def test_schedule_change_moves_estimates(self):
+        plan = subs.create_plan(2024)
+        p = Payment.objects.create(member=self.m, year=2024, installments=1, amount=2000, date=None)
+        inst = plan.installments.order_by("number").first()
+        inst.start_date = _dt.date(2024, 2, 10)
+        inst.save()
+        self.assertEqual(self.shares(p)[0][3], _dt.date(2024, 2, 1))
+
+    def test_pages_show_estimated(self):
+        self.client.force_login(User.objects.get(username="member"))
+        self.assertEqual(self.client.get(reverse("finance")).status_code, 200)
+        html = self.client.get(reverse("my_space")).content.decode()
+        if Payment.objects.filter(member__user__username="member", date__isnull=True).exists():
+            self.assertIn("تقديري:", html)
+        self.client.force_login(User.objects.get(username="finance"))
+        p = Payment.objects.filter(date__isnull=True).first()
+        self.assertEqual(self.client.get(reverse("receipt", args=[p.pk])).status_code, 200)
+        csv_text = self.client.get(reverse("export_csv", args=["payments"]), {"year": p.year}).content.decode("utf-8")
+        self.assertIn("الشهر التقديري", csv_text)
