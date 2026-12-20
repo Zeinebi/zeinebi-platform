@@ -95,8 +95,9 @@ def _achievements_chart():
     if not any(counts.values()):
         return ""
     ys = sorted(counts)
+    url = reverse("achievements")
     return ch.bars(ys, [("المنجزات", [counts[y] for y in ys], ch.GOLD)], height=200, label="المنجزات حسب السنة",
-                   show_values=True, unit="إنجاز")
+                   show_values=True, unit="إنجاز", links={y: f"{url}?y={y}" for y in ys})
 
 
 VALUES = [
@@ -784,10 +785,12 @@ RESOURCES = {
     ),
     "achievements": dict(
         model=Achievement, title="المنجزات", eyebrow="مسؤول الإعلام", role=roles.MEDIA,
-        fields=["year", "text", "text_fr", "order", "image"], search=["text", "text_fr"],
+        fields=["year", "category", "text", "text_fr", "order", "image"], search=["text", "text_fr"],
         before_save=lambda o, u: _shrink_image(o.image),
-        filters=[("year", "كل السنوات", achievement_year_choices)],
+        filters=[("year", "كل السنوات", achievement_year_choices),
+                 ("category", "كل الأنواع", lambda: Achievement.CATEGORIES)],
         columns=[("الإنجاز", lambda o: o.text[:110] + ("…" if len(o.text) > 110 else ""), ""),
+                 ("النوع", lambda o: o.get_category_display() or "—", ""),
                  ("صورة", lambda o: "📷" if o.image else "—", ""),
                  ("السنة", lambda o: o.get_year_display(), ""), ("الترتيب", lambda o: o.order, "num")],
         kpis=lambda qs: [("كل المنجزات", qs.count(), "in", "")] +

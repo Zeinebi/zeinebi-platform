@@ -83,8 +83,8 @@ def legend(items):
     return mark_safe(f'<div class="legend">{"".join(spans)}</div>')
 
 
-def bars(cats, series, height=240, label="", show_values=None, unit="أوقية", width=480):
-    """Grouped vertical bars. series = [(name, [values], color)]."""
+def bars(cats, series, height=240, label="", show_values=None, unit="أوقية", width=480, links=None):
+    """Grouped vertical bars. series = [(name, [values], color)]; links = {category: url} makes a column clickable."""
     w, top, bottom, left, right = width, 24, 36, 6, 50
     n, k = len(cats), len(series)
     if not n:
@@ -101,6 +101,11 @@ def bars(cats, series, height=240, label="", show_values=None, unit="أوقية"
     out = [grid]
     for i, c in enumerate(cats):
         x0 = w - right - (i + 1) * step + gap / 2  # RTL: first category on the right
+        href = (links or {}).get(c)
+        if href:
+            out.append(f'<a href="{escape(href)}" class="bar-link" aria-label="{escape(str(c))}">'
+                       f'<rect x="{x0 - gap / 4:.1f}" y="{top}" width="{step - gap / 2:.1f}" height="{height - top:.1f}" '
+                       f'fill="transparent"/>')
         for j, (name, vals, color) in enumerate(series):
             v = vals[i] or 0
             x = x0 + (k - 1 - j) * bw
@@ -111,6 +116,8 @@ def bars(cats, series, height=240, label="", show_values=None, unit="أوقية"
             if show_values and v:
                 out.append(_t(x + (bw - 2) / 2, y - 6, short(v), 13, fill="#1c2630", weight=700))
         out.append(_t(x0 + (step - gap) / 2, height - bottom + 21, str(c), 13.5, fill="#1c2630"))
+        if href:
+            out.append("</a>")
     return mark_safe(_frame(w, height, "".join(out), label))
 
 

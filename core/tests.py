@@ -122,6 +122,31 @@ class RoleAccessTests(TestCase):
         keys = ["2026" if y == "both" else y for y in years]
         self.assertEqual(keys, sorted(keys, reverse=True))
 
+    def test_achievement_categories_icons_and_links(self):
+        from .models import Achievement, guess_achievement_category as g
+        self.assertEqual(g("تنظيم حفل التكريم السنوي للمتفوقين في المسابقات الوطنية"), "education")
+        self.assertEqual(g("تنظيم السقاية للمسابقات الوطنية ببلدية الغائرة"), "education")
+        self.assertEqual(g("تنظيم الأعمال الميدانية للقافلة الصحية لطب وجراحة العيون"), "health")
+        self.assertEqual(g("تنفيذ الأعمال الخيرية للمنظمة: توزيعات مالية وسلال غذائية"), "charity")
+        self.assertEqual(g("المشاركة في المؤتمر الدولي للسيرة النبوية"), "participation")
+        self.assertEqual(g("تحصيل موارد مالية ثابتة عبر الاشتراكات الشهرية وحملات التبرع"), "finance")
+        a = Achievement.objects.create(year="2026", text="تنظيم القافلة الصحية")
+        self.assertEqual(a.category, "health")  # left empty -> guessed on save
+        a.category = "other"; a.save()
+        self.assertEqual(Achievement.objects.get(pk=a.pk).category, "other")  # a chosen type is kept
+        html = self.client.get(reverse("achievements"), {"y": "2026"}).content.decode()
+        self.assertIn("cat-other", html)
+        self.assertIn('class="ach-cat"', html)
+        home = self.client.get(reverse("home")).content.decode()
+        self.assertIn('href="/achievements/?y=2025"', home)  # chart columns open their year
+        self.assertIn('href="/achievements/?y=2026"', home)
+        self.assertIn('href="%s"' % reverse("news"), home.split("جديد المكتب")[-1])
+        self.login("media")  # the media officer picks the type and can filter by it
+        page = self.client.get(reverse("manage", args=["achievements"]), {"category": "other"}).content.decode()
+        self.assertIn("كل الأنواع", page)
+        self.assertIn('name="category"', self.client.get(reverse("manage", args=["achievements"]), {"new": 1}).content.decode()
+                      + self.client.get(reverse("manage", args=["achievements"]), {"edit": a.pk}).content.decode())
+
     def test_achievement_years_appear_by_themselves(self):
         import datetime
         from unittest import mock

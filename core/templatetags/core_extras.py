@@ -43,6 +43,8 @@ _ICONS = {  # simple line icons (24x24, stroke = currentColor)
     "eye": '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
     "star": '<path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/>',
     "target": '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+    "heart": '<path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20z"/><path d="M9.5 12.5h5M12 10v5"/>',
+    "hands": '<path d="M12 9.5c1.4-2.6 5-2.2 5 .6 0 2.4-5 5.4-5 5.4s-5-3-5-5.4c0-2.8 3.6-3.2 5-.6z"/><path d="M2.5 15l3.5 4.5h7.5l5.5-4"/>',
     "lock": '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.4"/>',
 }
 
@@ -52,6 +54,15 @@ def icon(name, cls=""):
     from django.utils.safestring import mark_safe
     return mark_safe(f'<svg class="{cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" '
                      f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{_ICONS[name]}</svg>')
+
+
+ACH_ICONS = {"education": "book", "health": "heart", "charity": "hands", "participation": "users",
+             "finance": "wallet", "other": "trophy"}
+
+
+@register.simple_tag
+def ach_icon(category):
+    return icon(ACH_ICONS.get(category, "trophy"))
 
 
 @register.simple_tag

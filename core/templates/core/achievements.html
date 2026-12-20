@@ -1,4 +1,4 @@
-{% extends "core/base.html" %}
+{% extends "core/base.html" %}{% load core_extras %}
 {% block title %}المنجزات — {% endblock %}
 {% block content %}<section><div class="wrap">
   <div class="eyebrow">المنجزات</div><h1 class="page">ما أنجزناه</h1>
@@ -9,7 +9,7 @@
     {% endfor %}
   </div>
   <div class="tl">{% for a in items %}
-    <div class="card ach"><span class="yr {% if a.year == latest %}y2026{% elif a.year == 'both' %}both{% endif %}">{% if a.year == 'both' %}2025 · 2026{% else %}{{ a.year }}{% endif %}</span><div>{{ a.text }}{% if a.image %}<img class="ach-img" src="{{ a.image.url }}" alt="" loading="lazy">{% endif %}</div></div>
+    <div class="card ach cat-{{ a.category|default:'other' }}"><span class="yr {% if a.year == latest %}y2026{% elif a.year == 'both' %}both{% endif %}">{% if a.year == 'both' %}2025 · 2026{% else %}{{ a.year }}{% endif %}</span><div>{% if a.category %}<span class="ach-cat">{% ach_icon a.category %}{{ a.get_category_display }}</span>{% endif %}{{ a.text }}{% if a.image %}<img class="ach-img" src="{{ a.image.url }}" alt="" loading="lazy">{% endif %}</div></div>
   {% empty %}<p>لا توجد منجزات بعد.</p>{% endfor %}</div>
   {% include "core/_pagination.html" %}
 </div></section>{% endblock %}

@@ -26,7 +26,7 @@
     <div><div class="eyebrow">مسيرة المكتب</div><h2>منجزاتنا عبر السنين</h2>
       <p class="lead">عدد الأنشطة والمبادرات التي أنجزها المكتب في كل سنة: مسابقات، وتكريم للمتفوقين، وسقاية، وحملات تضامن.</p>
     </div>
-    <div class="card chart-card">{{ c_ach }}</div>
+    <div class="card chart-card">{{ c_ach }}<p class="chart-hint">اضغط على سنة لعرض منجزاتها</p></div>
   </div>
 </div></section>
 {% endif %}
@@ -36,6 +36,7 @@
   <div class="grid g3">{% for n in news %}
     <div class="card news-item {% if not n.is_public %}internal{% endif %}"><time>{{ n.created|date:"d/m/Y" }}</time><h3>{{ n.title }}</h3><p>{{ n.body|truncatechars:140 }}</p></div>
   {% endfor %}</div>
+  <a class="see-all" href="{% url 'news' %}">كل الأخبار ←</a>
 </div></section>
 {% endif %}
 <script>

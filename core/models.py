@@ -1,4 +1,5 @@
 import math
+import re
 from decimal import Decimal
 
 from django.conf import settings
@@ -168,8 +169,24 @@ def achievement_year_choices():
     return [(y, y) for y in achievement_years()] + [("both", "2025 و 2026")]
 
 
+def guess_achievement_category(text):
+    """Best guess of an achievement's type from its wording (used when the media officer leaves it empty)."""
+    t = text or ""
+    rules = [("health", r"صحي|طب|علاج|عيون"), ("charity", r"خيري|سلال|أضاحي|توزيع|تضامن|كسوة"),
+             ("education", r"تكريم|متفوق|مسابق|سقاية|تعليم|مدرس|دراس"),
+             ("finance", r"موارد|اشتراك|تبرع|تمويل"), ("participation", r"مشارك|مؤتمر|مهرجان|اجتماع|ملتقى|تمثيل")]
+    for key, pattern in rules:
+        if re.search(pattern, t):
+            return key
+    return "other"
+
+
 class Achievement(models.Model):
+    CATEGORIES = [("education", "تعليم وتكريم"), ("health", "صحة"), ("charity", "عمل خيري"),
+                  ("participation", "مشاركات وتمثيل"), ("finance", "موارد وتمويل"), ("other", "أخرى")]
     year = models.CharField("السنة", max_length=10, choices=achievement_year_choices)
+    category = models.CharField("النوع", max_length=20, choices=CATEGORIES, blank=True,
+                                help_text="يحدد الأيقونة واللون في صفحة المنجزات. إذا ترك فارغا يختار تلقائيا من النص.")
     text = models.TextField("النص بالعربية")
     text_fr = models.TextField("النص بالفرنسية", blank=True)
     order = models.PositiveIntegerField("الترتيب", default=0)
@@ -183,6 +200,11 @@ class Achievement(models.Model):
 
     def __str__(self):
         return self.text[:60]
+
+    def save(self, *args, **kwargs):
+        if not self.category:
+            self.category = guess_achievement_category(self.text)
+        super().save(*args, **kwargs)
 
 
 class News(models.Model):

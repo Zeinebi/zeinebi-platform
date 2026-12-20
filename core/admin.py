@@ -71,8 +71,8 @@ class LedgerEntryAdmin(admin.ModelAdmin):
 @admin.register(Achievement)
 class AchievementAdmin(admin.ModelAdmin):
     list_per_page = 20
-    list_display = ("text", "year", "order")
-    list_filter = ("year",)
+    list_display = ("text", "year", "category", "order")
+    list_filter = ("year", "category")
     list_editable = ("order",)
 
 
