@@ -8,6 +8,7 @@
     <div class="card kpi in"><small>تبرعات {{ year }}</small><b>{{ donations_total|money }}</b></div>
     <div class="card kpi bal"><small>الرصيد العام</small><b>{{ balance|money }}</b></div>
   </div>
+  {% if n_undated %}<p class="muted" style="margin:-6px 0 14px">{{ n_undated }} دفعة من اشتراكات {{ year }} بلا تاريخ دفع حقيقي (منقولة من التقرير السنوي). <a href="{% url 'manage' 'payments' %}?year={{ year }}&nodate=1">مراجعتها ←</a></p>{% endif %}
   <div class="grid split">
     <div>
       <form class="toolbar" method="get">
@@ -21,6 +22,7 @@
         <button class="btn line sm">بحث</button>
         {% if can_edit %}<a class="btn gold sm only-narrow" href="#form">+ تسجيل دفعة</a>{% endif %}
         <span class="no-print" style="margin-inline-start:auto;display:flex;gap:6px;flex-wrap:wrap">
+          <a class="btn line sm" href="{% url 'finance_monthly' %}?year={{ year }}">الإحصائيات الشهرية</a>
           <a class="btn line sm" href="{% url 'export_csv' 'subscriptions' %}?year={{ year }}">⬇ Excel الاشتراكات</a>
           <a class="btn line sm" href="{% url 'export_csv' 'ledger' %}">⬇ Excel الحسابات</a>
           <a class="btn line sm" href="{% url 'export_csv' 'donations' %}">⬇ Excel التبرعات</a>

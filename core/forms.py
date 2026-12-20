@@ -1,4 +1,7 @@
+import datetime
+
 from django import forms
+from django.utils import timezone
 
 from .models import Member, Payment
 from .roles import ADMIN, FINANCE, MEDIA, MEMBER, CULTURE, ORGANIZATION, RELATIONS
@@ -8,12 +11,45 @@ class PaymentForm(forms.ModelForm):
     class Meta:
         model = Payment
         fields = ["member", "year", "installments", "amount", "date", "note"]
-        widgets = {"date": forms.DateInput(attrs={"type": "date"})}
+        widgets = {"date": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d")}
 
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
         self.fields["member"].queryset = Member.objects.filter(active=True)
         self.fields["amount"].required = False
+        f = self.fields["date"]
+        f.label = "تاريخ الدفع الفعلي"
+        f.widget.attrs["max"] = timezone.localdate().isoformat()
+        if self.instance.pk and self.instance.date is not None:
+            # a payment date already recorded is never changed (a wrong entry is cancelled)
+            f.disabled = True
+            f.help_text = "تاريخ الدفع المسجل لا يعدل. إذا كانت الدفعة خاطئة، ألغها مع ذكر السبب وسجلها من جديد."
+        else:
+            f.required = True
+            f.help_text = ("اليوم الذي سلم فيه العضو المبلغ فعلا، وليس تاريخ استحقاق الدفعة."
+                           if not self.instance.pk else
+                           "هذه الدفعة بلا تاريخ دفع حقيقي. أدخل التاريخ فقط إذا تأكدت منه (من العضو أو من دفتر المالية).")
+
+    def clean_date(self):
+        d = self.cleaned_data.get("date")
+        if self.fields["date"].disabled:
+            return self.instance.date
+        if d is None:
+            raise forms.ValidationError("أدخل تاريخ الدفع الفعلي.")
+        if d > timezone.localdate():
+            raise forms.ValidationError("لا يمكن أن يكون تاريخ الدفع في المستقبل.")
+        if d < datetime.date(2025, 1, 1):
+            raise forms.ValidationError("تاريخ الدفع قبل بداية الاشتراكات (2025).")
+        return d
+
+
+class PaymentEditForm(PaymentForm):
+    """Management page: also old payments of members who are no longer active."""
+
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        self.fields["member"].queryset = Member.objects.all()
+        self.fields["date"].widget.format = "%Y-%m-%d"
 
 
 class ProfileForm(forms.ModelForm):

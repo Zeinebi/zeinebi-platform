@@ -829,3 +829,8 @@ a:focus-visible,button:focus-visible,.btn:focus-visible{outline:2px solid var(--
   .attn-item b{font-size:1.3rem}
   .attn-item span{font-size:.9rem}
 }
+
+/* monthly subscriptions */
+.pos{color:#1f8a5b}
+.undated-card{border-inline-start:4px solid var(--gold);background:linear-gradient(200deg,var(--gold-l) 0%,#fff 55%)}
+.undated-card p{color:var(--ink)}

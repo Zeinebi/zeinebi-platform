@@ -1014,3 +1014,110 @@ class SiteReviewTests(TestCase):
         p = LedgerEntry.objects.first()
         html = self.client.get(reverse("manage", args=["ledger"]), {"edit": p.pk}).content.decode()
         self.assertIn("data-focus", html)
+
+
+class RealPaymentDatesTests(TestCase):
+    """Payment date (when the member paid) is never invented and never mixed with the due date."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed", "--reset", "--no-file", stdout=io.StringIO())
+
+    def setUp(self):
+        self.Y = 2031
+        subs.create_plan(self.Y)
+        self.a = Member.objects.create(name="عضو أ", category=500, joined=_dt.date(2031, 1, 1))
+        self.b = Member.objects.create(name="عضو ب", category=1000, joined=_dt.date(2031, 1, 1))
+
+    def test_imported_payments_have_no_invented_date(self):
+        imported = Payment.objects.filter(recorded_by__isnull=True, note__contains="تقرير")
+        self.assertTrue(imported.exists())
+        self.assertFalse(imported.filter(date__isnull=False).exists())
+        p = imported.first()
+        self.assertEqual(p.receipt_no, f"R-{p.year}-{p.pk:05d}")  # receipt numbers unchanged
+        self.assertEqual(p.date_label, "غير محدد")
+
+    def test_migration_clears_only_placeholder_dates(self):
+        import importlib
+        mig = importlib.import_module("core.migrations.0010_payment_real_dates")
+        from django.apps import apps
+        u = User.objects.get(username="finance")
+        fake = Payment.objects.create(member=self.a, year=2025, installments=1, date=_dt.date(2025, 12, 31), note="من تقرير 2025")
+        Payment.all_objects.filter(pk=fake.pk).update(recorded_by=None, receipt_year=None)
+        real = Payment.objects.create(member=self.a, year=2026, installments=1, date=_dt.date(2026, 10, 25), recorded_by=u)
+        mig.forward(apps, None)
+        fake.refresh_from_db(); real.refresh_from_db()
+        self.assertIsNone(fake.date)
+        self.assertEqual(fake.receipt_no, f"R-2025-{fake.pk:05d}")
+        self.assertEqual(real.date, _dt.date(2026, 10, 25))  # a recorded payment keeps its date
+
+    def test_monthly_stats_use_real_payment_dates(self):
+        from . import monthly
+        Payment.objects.create(member=self.a, year=self.Y, installments=1, date=_dt.date(2031, 2, 10))
+        Payment.objects.create(member=self.b, year=self.Y, installments=1, date=_dt.date(2031, 3, 5))
+        Payment.objects.create(member=self.b, year=self.Y, installments=1, date=None)  # unknown date
+        st = monthly.year_stats(self.Y, today=_dt.date(2031, 6, 15))
+        rows = {r["month"]: r for r in st["rows"]}
+        self.assertEqual(len(rows), 6)  # January -> June
+        self.assertEqual(rows[2]["amount"], 2000)
+        self.assertEqual(rows[3]["amount"], 4000)
+        self.assertEqual(rows[1]["amount"] + rows[4]["amount"] + rows[5]["amount"] + rows[6]["amount"], 0)
+        self.assertEqual(st["total"], 6000)  # the undated payment is in no month
+        self.assertEqual((st["undated_n"], st["undated_sum"]), (1, 4000))
+        self.assertEqual((rows[3]["change"], rows[3]["pct"]), (2000, 100))
+        self.assertEqual((rows[2]["payers"], rows[2]["n_payments"]), (1, 1))
+        # deadline of the 1st installment is 30 April: nobody late before
+        self.assertEqual(rows[3]["late"], 0)
+        others = Member.objects.filter(active=True).count() - 2
+        self.assertEqual(rows[4]["late"], others)  # a and b paid the 1st before 30 April
+        self.assertEqual(rows[5]["ok"], 2)
+        # cumulated: due from the start of each period, received by real date
+        self.assertEqual(rows[1]["cum_paid"], 0)
+        self.assertEqual(rows[3]["cum_paid"], 6000)
+
+    def test_unknown_date_makes_status_unknown_not_paid(self):
+        from . import monthly
+        Payment.objects.create(member=self.a, year=self.Y, installments=1, date=None)
+        st = monthly.year_stats(self.Y, today=_dt.date(2031, 5, 10))
+        may = st["rows"][4]
+        self.assertEqual(may["unknown"], 1)  # a: paid, but we don't know when
+        self.assertGreaterEqual(may["late"], 1)  # b: nothing paid
+
+    def test_payment_form_requires_real_date_and_keeps_it(self):
+        from .forms import PaymentEditForm, PaymentForm
+        f = PaymentForm(data={"member": self.a.pk, "year": self.Y, "installments": 1, "date": ""})
+        self.assertFalse(f.is_valid())
+        tomorrow = timezone.localdate() + _dt.timedelta(days=1)
+        f = PaymentForm(data={"member": self.a.pk, "year": self.Y, "installments": 1, "date": tomorrow.isoformat()})
+        self.assertIn("date", f.errors)
+        p = Payment.objects.create(member=self.a, year=self.Y, installments=1, date=_dt.date(2026, 3, 1))
+        self.assertIsNotNone(p.recorded_at)
+        f = PaymentEditForm(data={"member": self.a.pk, "year": self.Y, "installments": 1, "amount": p.amount,
+                                  "date": "2026-04-01"}, instance=p)
+        self.assertTrue(f.is_valid(), f.errors)
+        self.assertEqual(f.save().date, _dt.date(2026, 3, 1))  # a recorded date is never changed
+        q = Payment.objects.create(member=self.a, year=self.Y, installments=1, date=None)
+        f = PaymentEditForm(data={"member": self.a.pk, "year": self.Y, "installments": 1, "amount": q.amount,
+                                  "date": "2026-02-02"}, instance=q)
+        self.assertTrue(f.is_valid(), f.errors)
+        self.assertEqual(f.save().date, _dt.date(2026, 2, 2))  # an unknown date can be filled once verified
+
+    def test_monthly_page_receipt_and_exports(self):
+        self.client.force_login(User.objects.get(username="finance"))
+        year = timezone.localdate().year
+        r = self.client.get(reverse("finance_monthly"), {"year": year})
+        self.assertEqual(r.status_code, 200)
+        html = r.content.decode()
+        self.assertIn("بلا تاريخ دفع", html)
+        self.assertIn("حالة الأعضاء في نهاية كل شهر", html)
+        r = self.client.get(reverse("manage", args=["payments"]), {"nodate": "1"})
+        self.assertTrue(all(o["cells"] for o in r.context["rows"]))
+        self.assertIn("غير محدد", r.content.decode())
+        p = Payment.objects.filter(date__isnull=True).first()
+        self.assertEqual(self.client.get(reverse("receipt", args=[p.pk])).status_code, 200)
+        csv_text = self.client.get(reverse("export_csv", args=["payments"]), {"year": p.year}).content.decode("utf-8")
+        self.assertIn("تاريخ الدفع الفعلي", csv_text)
+        self.assertIn("غير محدد", csv_text)
+        self.client.force_login(User.objects.get(username="member"))
+        self.assertEqual(self.client.get(reverse("finance_monthly")).status_code, 403)
+        self.assertEqual(self.client.get(reverse("my_space")).status_code, 200)

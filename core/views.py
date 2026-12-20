@@ -6,7 +6,7 @@ from django.contrib import messages
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
-from django.db.models import Count, Q, Sum
+from django.db.models import Count, F, Q, Sum
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.http import Http404, HttpResponse
@@ -15,7 +15,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from . import roles
-from .forms import AccountForm, MemberForm, PaymentForm, ProfileForm
+from .forms import AccountForm, MemberForm, PaymentEditForm, PaymentForm, ProfileForm
 from .models import (INSTALLMENTS_PER_YEAR, AccountFlag, Achievement, AuditLog, achievement_year_choices, achievement_years, Donation, Installment,
                      LedgerEntry, Member, Message, News, Payment, Reminder, SubscriptionYear)
 from .roles import role_required
@@ -193,7 +193,7 @@ def dashboard(request):
         last = list(news_qs[:1])
         subs.attach_my_due(last, m)
         ctx["last_news"] = last[0] if last else None
-        ctx["last_payment"] = m.payments.order_by("-date", "-id").first()
+        ctx["last_payment"] = m.payments.order_by(F("date").desc(nulls_last=True), "-id").first()
     if roles.has_role(u, roles.ADMIN) or roles.has_role(u, roles.MEDIA):
         unhandled = Message.objects.filter(handled=False)
         if not roles.has_role(u, roles.ADMIN):
@@ -346,7 +346,8 @@ def finance_admin(request):
         "n_late": sum(1 for r in rows if r["arrears"] > 0), "n_all": len(rows),
         "tin": tin, "tout": tout, "balance": tin - tout,
         "donations_total": Donation.objects.filter(date__year=year).aggregate(s=Sum("amount"))["s"] or 0,
-        "recent": Payment.objects.select_related("member")[:8],
+        "recent": Payment.objects.select_related("member").order_by("-id")[:8],
+        "n_undated": Payment.objects.filter(year=year, date__isnull=True).count(),
     })
 
 
@@ -588,6 +589,15 @@ def export_csv(request, what):
         for m in subs.members_by_status(inst)[1]:
             w.writerow([m.name, m.phone, m.category, f"{inst.ordinal} {inst.plan.year}", inst.amount_for(m),
                         inst.end_date.strftime("%d/%m/%Y")])
+    elif what == "payments":  # full history: every payment, cancelled ones included
+        w.writerow(["الإيصال", "العضو", "سنة الاشتراك", "عدد الدفعات", "المبلغ", "تاريخ الدفع الفعلي",
+                    "تاريخ التسجيل في المنصة", "المسجل", "الحالة", "ملاحظة"])
+        for p in Payment.all_objects.filter(year=year).select_related("member", "recorded_by").order_by(F("date").asc(nulls_first=True), "id"):
+            w.writerow([p.receipt_no, p.member.name, p.year, p.installments, p.amount,
+                        p.date.isoformat() if p.date else "غير محدد",
+                        timezone.localtime(p.recorded_at).strftime("%Y-%m-%d %H:%M") if p.recorded_at else "",
+                        p.recorded_by.username if p.recorded_by else "استيراد من التقرير",
+                        "ملغاة: " + p.cancel_reason if p.cancelled else "سارية", p.note])
     elif what == "donations":
         w.writerow(["المتبرع", "المبلغ", "الحملة", "التاريخ"])
         for d in Donation.objects.all():
@@ -686,7 +696,7 @@ def _stats_charts(today, month_rows, by_cat):
 
     # 1. collection curve: cumulative subscriptions received vs expected, January -> this month
     paid_m = [0] * 12
-    for d, a in Payment.objects.filter(year=y).values_list("date", "amount"):
+    for d, a in Payment.objects.filter(year=y, date__isnull=False).values_list("date", "amount"):
         m = 0 if d.year < y else (11 if d.year > y else d.month - 1)
         paid_m[m] += a
     plan = SubscriptionYear.objects.filter(year=y).first()
@@ -840,13 +850,15 @@ RESOURCES = {
         search=["member__name", "note"],
         filters=[("year", "كل السنوات", lambda: [(str(y), str(y)) for y in
                   sorted(set(Payment.objects.values_list("year", flat=True)) | {timezone.localdate().year},
-                         reverse=True)])],
+                         reverse=True)]),
+                 ("nodate", "كل التواريخ", lambda: [("1", "بلا تاريخ دفع حقيقي"), ("0", "بتاريخ دفع معروف")])],
         queryset=lambda: Payment.all_objects.select_related("member", "recorded_by"),
-        cancel_only=True,
+        cancel_only=True, form=PaymentEditForm,
         columns=[("الإيصال", lambda o: format_html('<a href="{}">{}</a>', reverse("receipt", args=[o.pk]), o.receipt_no), ""),
                  ("العضو", lambda o: o.member.name, ""), ("السنة", lambda o: o.year, "num"),
                  ("الدفعات", lambda o: o.installments.normalize(), "num"), ("المبلغ", lambda o: _m(o.amount), "num"),
-                 ("التاريخ", lambda o: o.date.strftime("%Y-%m-%d"), ""),
+                 ("تاريخ الدفع", lambda o: o.date.strftime("%Y-%m-%d") if o.date else
+                  format_html('<span class="pill brown" title="{}">غير محدد</span>', "سجل من التقرير السنوي بلا تاريخ دفع حقيقي"), ""),
                  ("الحالة", lambda o: format_html('<span class="pill no" title="{}">ملغاة</span>', o.cancel_reason)
                   if o.cancelled else format_html('<span class="pill ok">{}</span>', "سارية"), ""),
                  ("المسجل", lambda o: o.recorded_by.username if o.recorded_by else "—", "")],
@@ -854,7 +866,8 @@ RESOURCES = {
                          ("مجموع المبالغ", _m(_sum(qs.filter(cancelled=False))), "in", "أوقية قديمة"),
                          ("دفعات ملغاة", qs.filter(cancelled=True).count(), "out", "تبقى في السجل ولا تحتسب")],
         before_save=lambda o, u: setattr(o, "recorded_by", o.recorded_by or u),
-        help="سجل الدفعة بعد أن يسلمك العضو المبلغ. يحسب المبلغ تلقائيا من عدد الدفعات إذا ترك فارغا. "
+        help="سجل الدفعة بعد أن يسلمك العضو المبلغ، بتاريخ اليوم الذي دفع فيه فعلا. يحسب المبلغ تلقائيا من عدد الدفعات إذا ترك فارغا. "
+             "تاريخ الدفع المسجل لا يعدل؛ والدفعات القديمة التي بلا تاريخ لا يضاف لها تاريخ إلا بعد التأكد منه. "
              "لا تحذف الدفعات: الدفعة الخاطئة تلغى مع ذكر السبب وتبقى في السجل.",
     ),
     "donations": dict(
@@ -929,8 +942,8 @@ def manage(request, res):
         raise PermissionDenied
     can_edit = cfg.get("can_edit", lambda u: True)(request.user)
     Model = cfg["model"]
-    Form = modelform_factory(Model, fields=cfg["fields"],
-                             widgets={**_date_widgets(*cfg.get("dates", [])), **cfg.get("widgets", {})})
+    Form = cfg.get("form") or modelform_factory(Model, fields=cfg["fields"],
+                                                widgets={**_date_widgets(*cfg.get("dates", [])), **cfg.get("widgets", {})})
     editing = None
     obj_id = request.POST.get("id") if request.method == "POST" else request.GET.get("edit")
     if obj_id:
@@ -982,6 +995,8 @@ def manage(request, res):
         opts = [(str(v), str(lbl)) for v, lbl in choices()]
         if val and val in dict(opts) and name == "y":  # year of the date field
             qs = qs.filter(date__year=int(val))
+        elif val and val in dict(opts) and name == "nodate":  # real payment date known or not
+            qs = qs.filter(date__isnull=(val == "1"))
         elif val and val in dict(opts):
             field = Model._meta.get_field(name)
             qs = qs.filter(**{name: (val == "1") if field.get_internal_type() == "BooleanField" else val})
@@ -1323,3 +1338,39 @@ class PasswordChange(_PasswordChangeView):
         AuditLog.log(self.request.user, "تغيير كلمة المرور", self.request.user.username)
         messages.success(self.request, "تم تغيير كلمة المرور بنجاح.")
         return resp
+
+
+@role_required(roles.FINANCE)
+def finance_monthly(request):
+    """Subscriptions month by month, from the real payment dates (never the due dates)."""
+    from . import charts as ch
+    from . import monthly
+    today = timezone.localdate()
+    years = monthly.years_available(today)
+    try:
+        year = int(request.GET.get("year") or today.year)
+    except ValueError:
+        year = today.year
+    if year not in years:
+        year = years[0]
+    st = monthly.year_stats(year, today)
+    rows = st["rows"]
+    for r in rows:
+        r["name"] = MONTHS_AR[r["month"] - 1]
+        r["drop"] = -r["change"] if r["change"] and r["change"] < 0 else 0
+    labels = [r["name"] for r in rows]
+    ctx = {"year": year, "years": years, **st}
+    if rows:
+        ser = [("المحصل في الشهر", [r["amount"] for r in rows], ch.BLUE)]
+        ctx["c_months"] = ch.bars(labels, ser, height=260, width=960, label="الاشتراكات المحصلة كل شهر")
+        lines = [("المحصل فعلا (تراكمي)", [r["cum_paid"] for r in rows], ch.BLUE, False)]
+        if st["has_plan"]:
+            lines.append(("المستحق حسب جدول الدفعات (تراكمي)", [r["cum_due"] for r in rows], ch.GOLD, True))
+        ctx["c_cum"] = ch.lines(labels, lines, height=280, width=960, label=f"تطور اشتراكات {year}")
+        ctx["c_cum_legend"] = ch.legend([(n, c, d) for n, _, c, d in lines])
+        ser = [("في الموعد", [r["ok"] for r in rows], ch.GREEN), ("متأخرون", [r["late"] for r in rows], ch.RED)]
+        if any(r["unknown"] for r in rows):
+            ser.append(("غير معروف (دفعات بلا تاريخ)", [r["unknown"] for r in rows], "#9aa7b3"))
+        ctx["c_status"] = ch.bars(labels, ser, height=240, width=960, label="حالة الأعضاء في نهاية كل شهر", unit="عضو")
+        ctx["c_status_legend"] = ch.legend([(n, c) for n, _, c in ser])
+    return render(request, "core/finance_monthly.html", ctx)

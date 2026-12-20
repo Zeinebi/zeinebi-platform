@@ -27,7 +27,7 @@
       <p style="margin-top:10px"><a class="btn line sm" href="{% url 'my_space' %}">دفعاتي وسجلي ←</a></p>
     </div>
     <div class="card"><h3>آخر دفعة سددتها</h3>
-      {% if last_payment %}<p>{{ last_payment.date|date:"d/m/Y" }} — {{ last_payment.amount|money }} أوقية</p>
+      {% if last_payment %}<p>{{ last_payment.date_label }} — {{ last_payment.amount|money }} أوقية</p>
       <p><a class="btn line sm" href="{% url 'receipt' last_payment.pk %}" target="_blank">⬇ الإيصال {{ last_payment.receipt_no }}</a></p>
       {% else %}<p class="muted">لا توجد دفعات مسجلة بعد.</p>{% endif %}
     </div>

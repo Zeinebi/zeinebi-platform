@@ -2,6 +2,7 @@
 from io import BytesIO
 
 from django.conf import settings
+from django.db.models import F
 from django.utils import timezone
 
 from .receipts import (BLUE, BLUE_D, BLUE_L, GOLD, GREEN, INK, LINE, MUTED, ORG, ORG2, RED,
@@ -181,8 +182,8 @@ def statement_pdf(member, year):
         y = table("الدفعات المقررة", ["الدفعة", "فترة التسديد", "القيمة", "المتبقي", "الحالة"],
                   [0.17, 0.3, 0.16, 0.16, 0.21], rows, y)
 
-    pays = member.payments.filter(year=year).order_by("date", "id")
-    rows = [[p.date.strftime("%d/%m/%Y"), p.receipt_no, str(p.installments.normalize()).replace(".", ","),
+    pays = member.payments.filter(year=year).order_by(F("date").asc(nulls_first=True), "id")
+    rows = [[p.date_label, p.receipt_no, str(p.installments.normalize()).replace(".", ","),
              _money(p.amount), p.note[:40] or "—"] for p in pays]
     y = table("الدفعات المسددة", ["التاريخ", "رقم الإيصال", "عدد الدفعات", "المبلغ", "ملاحظة"],
               [0.17, 0.22, 0.15, 0.16, 0.3], rows, y)

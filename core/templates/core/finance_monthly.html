@@ -1,0 +1,57 @@
+{% extends "core/base.html" %}{% load core_extras %}
+{% block title %}الاشتراكات شهريا — {% endblock %}
+{% block content %}<section><div class="wrap">
+  <div class="eyebrow">مسؤول المالية</div><h1 class="page">الاشتراكات شهريا — {{ year }}</h1>
+  <p class="lead">كل دفعة تحتسب في الشهر الذي دفعت فيه فعلا. تاريخ استحقاق الدفعة (فترتها في جدول الدفعات) شيء، وتاريخ تسديدها شيء آخر، ولا يخلط بينهما هنا.</p>
+
+  <form class="toolbar" method="get">
+    <select name="year" onchange="this.form.submit()" aria-label="السنة">{% for y in years %}<option {% if y == year %}selected{% endif %}>{{ y }}</option>{% endfor %}</select>
+    <noscript><button class="btn line sm">عرض</button></noscript>
+    <a class="btn line sm" style="margin-inline-start:auto" href="{% url 'export_csv' 'payments' %}?year={{ year }}">⬇ Excel سجل الدفعات</a>
+    <a class="btn line sm" href="{% url 'finance_admin' %}?year={{ year }}">→ إدارة الاشتراكات</a>
+  </form>
+
+  <div class="grid g4" style="margin-bottom:18px">
+    <div class="card kpi in"><small>المحصل بتواريخ معروفة في {{ year }}</small><b>{{ total|money }}</b><span class="unit">متوسط الشهر: {{ average|money }}</span></div>
+    <div class="card kpi bal"><small>أفضل شهر</small>{% if best %}<b>{{ best.amount|money }}</b><span class="unit">{{ best.name }}</span>{% else %}<b>—</b><span class="unit">لا دفعات بتاريخ معروف بعد</span>{% endif %}</div>
+    <div class="card kpi out"><small>إجمالي متأخرات اشتراكات {{ year }}</small><b>{{ arrears|money }}</b><span class="unit">{{ n_late_now }} من {{ n_members }} عضوا حتى اليوم</span></div>
+    <div class="card kpi"><small>دفعات {{ year }} بلا تاريخ دفع</small><b>{{ undated_n }}</b><span class="unit">{{ undated_sum|money }} أوقية لا تظهر في أي شهر</span></div>
+  </div>
+
+  {% if undated_n %}<div class="card undated-card" style="margin-bottom:18px">
+    <h3>دفعات بلا تاريخ دفع حقيقي</h3>
+    <p>{{ undated_n }} دفعة من اشتراكات {{ year }} نقلت من التقرير السنوي، وهو يذكر ما دفعه كل عضو دون تاريخ الدفع. هذه الدفعات محسوبة في مجموع ما دفعه كل عضو وفي المتأخرات، لكنها لا تحتسب في أي شهر، ولم يخترع لها تاريخ.
+      إذا تأكدت من تاريخ دفعة (من العضو أو من دفتر المالية)، افتحها وأدخل تاريخها.</p>
+    <p style="margin-top:10px"><a class="btn line sm" href="{% url 'manage' 'payments' %}?year={{ year }}&nodate=1">عرض الدفعات التي بلا تاريخ ←</a></p>
+  </div>{% endif %}
+
+  {% if rows %}
+  <div class="grid g2 charts">
+    <div class="card chart-card wide-2"><h3>الاشتراكات المحصلة كل شهر</h3>
+      <p class="muted">مجموع المبالغ التي دفعت فعلا خلال كل شهر من {{ year }}.</p><div class="chart-scroll">{{ c_months }}</div></div>
+    <div class="card chart-card wide-2"><h3>تطور الاشتراكات خلال السنة</h3>
+      <p class="muted">ما دفع من اشتراكات {{ year }} بتواريخ معروفة، مقارنة بما صار مستحقا حسب بداية فترة كل دفعة.</p>
+      {{ c_cum_legend }}<div class="chart-scroll">{{ c_cum }}</div></div>
+    <div class="card chart-card wide-2"><h3>حالة الأعضاء في نهاية كل شهر</h3>
+      <p class="muted">متأخر = انتهت فترة دفعة ولم يسددها حتى نهاية الشهر. «غير معروف» = يتوقف على دفعات ليس لها تاريخ.</p>
+      {{ c_status_legend }}<div class="chart-scroll">{{ c_status }}</div></div>
+  </div>
+
+  <h2 style="margin-top:26px">الأرقام شهرا بشهر</h2>
+  <div class="tablebox"><table>
+    <thead><tr><th>الشهر</th><th class="num">المحصل</th><th class="num">مقارنة بالشهر السابق</th><th class="num">عدد الدفعات</th><th class="num">دفعوا خلال الشهر</th><th class="num">لم يدفعوا خلال الشهر</th><th class="num">متأخرون في نهايته</th><th class="num">غير معروف</th></tr></thead>
+    <tbody>{% for r in rows %}<tr>
+      <td>{{ r.name }}</td>
+      <td class="num">{{ r.amount|money }}</td>
+      <td class="num">{% if r.change is None %}—{% elif r.change > 0 %}<span class="pos">+{{ r.change|money }}{% if r.pct is not None %} ({{ r.pct }}%){% endif %}</span>{% elif r.change < 0 %}<span class="neg">−{{ r.drop|money }}{% if r.pct is not None %} ({{ r.pct }}%){% endif %}</span>{% else %}0{% endif %}</td>
+      <td class="num">{{ r.n_payments }}</td>
+      <td class="num">{{ r.payers }}</td>
+      <td class="num">{{ r.not_payers }}</td>
+      <td class="num">{{ r.late }}</td>
+      <td class="num">{{ r.unknown }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% else %}
+  <div class="card"><p>لم تبدأ هذه السنة بعد.</p></div>
+  {% endif %}
+</div></section>{% endblock %}

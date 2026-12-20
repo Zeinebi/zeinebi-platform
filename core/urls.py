@@ -16,6 +16,7 @@ urlpatterns = [
     path("me/", views.my_space, name="my_space"),
     path("manage/finance/", views.finance_admin, name="finance_admin"),
     path("manage/payments/bulk/", views.bulk_payments, name="bulk_payments"),
+    path("manage/finance/monthly/", views.finance_monthly, name="finance_monthly"),
     path("manage/export/<str:what>/", views.export_csv, name="export_csv"),
     path("manage/inbox/", views.inbox, name="inbox"),
     path("manage/stats/", views.stats, name="stats"),

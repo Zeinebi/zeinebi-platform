@@ -162,7 +162,7 @@ def receipt_pdf(p):
     c.setFont("Taj-X", 15)
     c.drawCentredString(0, -1 * mm, ar("مدفوع" if paid else "ملغاة"))
     c.setFont("Taj", 6.5)
-    c.drawCentredString(0, -6 * mm, p.date.strftime("%d/%m/%Y"))
+    c.drawCentredString(0, -6 * mm, p.date.strftime("%d/%m/%Y") if p.date else str(p.year))
     c.restoreState()
 
     # ---------- details: 2 columns ----------
@@ -172,7 +172,7 @@ def receipt_pdf(p):
         ("الفئة", f"{_money(p.member.category)} أوقية / شهر"),
         ("سنة الاشتراك", str(p.year)),
         ("عدد الدفعات", str(p.installments.normalize()).replace(".", ",")),
-        ("تاريخ التسديد", p.date.strftime("%d/%m/%Y")),
+        ("تاريخ التسديد", p.date.strftime("%d/%m/%Y") if p.date else "غير محدد (سجل من التقرير السنوي)"),
         ("المسجل", recorder),
     ]
     colw = (W - 2 * M - 6 * mm) / 2

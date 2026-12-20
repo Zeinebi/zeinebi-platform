@@ -83,7 +83,7 @@ class Command(BaseCommand):
             return members[k]
 
         for name, cat in FULL_2025:
-            Payment.objects.create(member=member(name, cat), year=2025, installments=3, date=D(2025, 12, 31),
+            Payment.objects.create(member=member(name, cat), year=2025, installments=3, date=None,  # the report has no dates
                                    note="من تقرير 2025")
         for name, cat in UNPAID_2025:
             member(name, cat)
@@ -91,7 +91,7 @@ class Command(BaseCommand):
             m = member(name, cat)
             m.category = cat
             m.save()
-            Payment.objects.create(member=m, year=2026, installments=n, date=D(2026, 10, 25),
+            Payment.objects.create(member=m, year=2026, installments=n, date=None,
                                    note="الدفعة الأولى والثانية 2026 — من التقرير")
         for name, amount in DONORS_2026:
             Donation.objects.create(donor_name=name, member=members.get(norm(name)), amount=amount,

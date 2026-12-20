@@ -76,7 +76,14 @@ class Payment(models.Model):
                                        help_text="كل دفعة = 4 أشهر من الاشتراك")
     amount = models.PositiveIntegerField("المبلغ (أوقية قديمة)", blank=True,
                                          help_text="يحسب تلقائيا إذا ترك فارغا")
-    date = models.DateField("تاريخ الدفع", default=timezone.localdate)
+    # the day the member actually paid: never invented. Empty (None) = not known yet (old records
+    # imported from the yearly reports, which give totals per member but no dates), until verified.
+    # It is NOT the due date: that is the period of each installment (Installment.start_date/end_date).
+    date = models.DateField("تاريخ الدفع", default=timezone.localdate, null=True, blank=True)
+    # when the payment was entered in the platform (automatic; empty for the imported records)
+    recorded_at = models.DateTimeField("تاريخ التسجيل في المنصة", null=True, blank=True, editable=False)
+    # year shown in the receipt number, fixed once the receipt exists (R-<year>-<id>)
+    receipt_year = models.PositiveIntegerField("سنة الإيصال", null=True, blank=True, editable=False)
     note = models.CharField("ملاحظة", max_length=200, blank=True)
     recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
                                     on_delete=models.SET_NULL, editable=False, verbose_name="المسجل")
@@ -94,9 +101,12 @@ class Payment(models.Model):
         base_manager_name = "all_objects"
         verbose_name = "دفعة اشتراك"
         verbose_name_plural = "دفعات الاشتراكات"
-        ordering = ["-date", "-id"]
+        ordering = [models.F("date").desc(nulls_last=True), "-id"]
 
     def save(self, *args, **kwargs):
+        if self._state.adding:
+            self.recorded_at = self.recorded_at or timezone.now()
+            self.receipt_year = self.receipt_year or (self.date.year if self.date else self.year)
         if not self.amount:
             plan = SubscriptionYear.objects.filter(year=self.year).first()
             if plan is not None and plan.installments.exists():
@@ -112,7 +122,15 @@ class Payment(models.Model):
 
     @property
     def receipt_no(self):
-        return f"R-{self.date.year}-{self.pk:05d}"
+        return f"R-{self.receipt_year or self.year}-{self.pk:05d}"
+
+    @property
+    def date_known(self):
+        return self.date is not None
+
+    @property
+    def date_label(self):
+        return self.date.strftime("%d/%m/%Y") if self.date else "غير محدد"
 
     def cancel(self, user, reason):
         self.cancelled, self.cancel_reason = True, reason[:200]
