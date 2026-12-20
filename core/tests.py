@@ -826,6 +826,10 @@ class ImprovementsTests(TestCase):
         self.assertGreaterEqual(html.count('<svg class="chart"'), 7)
         self.login(self.member_user)
         html = self.client.get(reverse("finance")).content.decode()
+        self.assertEqual(html.count('<svg class="chart"'), 1)  # all years: the monthly chart only
+        self.assertNotIn("حسب البند</h3>", html)
+        y = Payment.objects.values_list("year", flat=True).first() or timezone.localdate().year
+        html = self.client.get(reverse("finance") + f"?y={y}").content.decode()
         self.assertGreaterEqual(html.count('<svg class="chart"'), 3)
         html = self.client.get(reverse("my_space")).content.decode()
         self.assertIn("تقدمي في", html)

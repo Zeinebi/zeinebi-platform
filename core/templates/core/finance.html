@@ -10,8 +10,10 @@
   {% if sel and not income and not expense %}<p class="muted">لا توجد قيود مالية مسجلة لسنة {{ sel }}.</p>{% endif %}
   {% include "core/_ledger.html" %}
   <div class="grid g2 charts">
+{% if sel %}
     <div class="card chart-card"><h3>المداخيل حسب البند</h3>{{ c_in }}</div>
     <div class="card chart-card"><h3>المصاريف حسب البند</h3>{{ c_out }}</div>
+    {% endif %}
     <div class="card chart-card wide-2"><h3>الحركة الشهرية {{ chart_year }}</h3>
       <p class="muted">الاشتراكات والتبرعات المحصلة، كل منهما على حدة، مقابل المصاريف، في كل شهر، حسب تاريخها الفعلي.{% if n_estimated %} الاشتراكات التي لا يعرف تاريخ دفعها تظهر بلون فاتح في الشهر الأول من فترتها (تقدير لتنظيم الإحصائيات، وليست تاريخا حقيقيا).{% endif %}{% if n_undated %} {{ n_undated }} تبرعا أو مصروفا منقولا من التقارير السنوية بلا تاريخ لا يظهر هنا، لكنه محسوب في مجاميع السنة.{% endif %}</p>{{ c_month_legend }}<div class="chart-scroll">{{ c_month }}</div></div>
   </div>
