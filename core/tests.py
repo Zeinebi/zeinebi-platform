@@ -1254,3 +1254,62 @@ class EstimatedMonthsTests(TestCase):
         self.assertEqual(self.client.get(reverse("receipt", args=[p.pk])).status_code, 200)
         csv_text = self.client.get(reverse("export_csv", args=["payments"]), {"year": p.year}).content.decode("utf-8")
         self.assertIn("الشهر التقديري", csv_text)
+
+
+class AssignDatesTests(TestCase):
+    """Old undated paid subscriptions and donations get a date on 15/01, 15/05 or 15/09."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed", "--reset", "--no-file", stdout=io.StringIO())
+
+    def totals(self):
+        from django.db.models import Sum
+        return sorted(Payment.objects.values_list("member_id", "year").annotate(a=Sum("amount"), u=Sum("installments"))
+                      .values_list("member_id", "year", "a", "u"))
+
+    def test_dry_run_changes_nothing(self):
+        n = Payment.objects.filter(date__isnull=True).count()
+        call_command("assign_dates", stdout=io.StringIO())
+        self.assertEqual(Payment.objects.filter(date__isnull=True).count(), n)
+
+    def test_apply_splits_per_period_and_keeps_totals(self):
+        from django.db.models import Sum
+        u = User.objects.get(username="finance")
+        m = Member.objects.create(name="عضو مؤرخ", category=500, joined=_dt.date(2025, 1, 1))
+        real = Payment.objects.create(member=m, year=2025, installments=1, amount=2000, date=_dt.date(2025, 2, 3), recorded_by=u)
+        old = Payment.objects.create(member=m, year=2025, installments=2, amount=4000, date=None, note="من تقرير 2025")
+        cancelled = Payment.objects.create(member=m, year=2025, installments=1, amount=2000, date=None)
+        cancelled.cancel(u, "خطأ")
+        receipt = old.receipt_no
+        before, don_before = self.totals(), Donation.objects.aggregate(s=Sum("amount"))["s"]
+        n_don = Donation.objects.filter(date__isnull=True).count()
+        call_command("assign_dates", "--apply", stdout=io.StringIO())
+        self.assertEqual(self.totals(), before)
+        self.assertEqual(Donation.objects.aggregate(s=Sum("amount"))["s"], don_before)
+        self.assertFalse(Payment.objects.filter(date__isnull=True).exists())
+        self.assertFalse(Donation.objects.filter(date__isnull=True).exists())
+        real.refresh_from_db(); old.refresh_from_db(); cancelled.refresh_from_db()
+        self.assertEqual((real.date, real.date_assigned), (_dt.date(2025, 2, 3), False))  # untouched
+        self.assertIsNone(cancelled.date)  # cancelled: left as it is
+        # m's 1st period was paid on a real date: the old payment covers periods 2 and 3
+        self.assertEqual((old.date, old.installments, old.amount, old.receipt_no), (_dt.date(2025, 5, 15), 1, 2000, receipt))
+        part = Payment.objects.get(member=m, date=_dt.date(2025, 9, 15))
+        self.assertEqual((part.installments, part.amount, part.date_assigned), (1, 2000, True))
+        dates = set(Payment.objects.filter(date_assigned=True).values_list("date", flat=True))
+        self.assertTrue(all(d.day == 15 and d.month in (1, 5, 9) for d in dates))
+        don_dates = Donation.objects.filter(date_assigned=True).values_list("date", flat=True)
+        self.assertEqual(len(don_dates), n_don)
+        self.assertTrue(all(d.day == 15 and d.month in (1, 5, 9) for d in don_dates))
+        self.assertFalse(PaymentAllocation_exists())
+        # monthly figures now come from these dates
+        from . import monthly
+        st = monthly.year_stats(2025, today=_dt.date(2026, 1, 1))
+        self.assertEqual(st["total_est"], 0)
+        self.assertGreater(st["rows"][4]["real"], 0)  # May
+        self.assertTrue(AuditLog.objects.filter(action="تأريخ السجلات القديمة").exists())
+
+
+def PaymentAllocation_exists():
+    from .models import PaymentAllocation
+    return PaymentAllocation.objects.exists()

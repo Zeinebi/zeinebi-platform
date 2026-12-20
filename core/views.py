@@ -600,18 +600,20 @@ def export_csv(request, what):
                         inst.end_date.strftime("%d/%m/%Y")])
     elif what == "payments":  # full history: every payment, cancelled ones included
         w.writerow(["الإيصال", "العضو", "سنة الاشتراك", "عدد الدفعات", "المبلغ", "تاريخ الدفع الفعلي",
-                    "الشهر التقديري (للإحصائيات فقط)", "تاريخ التسجيل في المنصة", "المسجل", "الحالة", "ملاحظة"])
+                    "الشهر التقديري (للإحصائيات فقط)", "مصدر التاريخ", "تاريخ التسجيل في المنصة", "المسجل", "الحالة", "ملاحظة"])
         for p in (Payment.all_objects.filter(year=year).select_related("member", "recorded_by")
                   .prefetch_related("allocations").order_by(F("date").asc(nulls_first=True), "id")):
             w.writerow([p.receipt_no, p.member.name, p.year, p.installments, p.amount,
                         p.date.isoformat() if p.date else "غير محدد", p.estimated_label,
+                        "مختار (سجل قديم بلا تاريخ)" if p.date_assigned else ("مسجل" if p.date else ""),
                         timezone.localtime(p.recorded_at).strftime("%Y-%m-%d %H:%M") if p.recorded_at else "",
                         p.recorded_by.username if p.recorded_by else "استيراد من التقرير",
                         "ملغاة: " + p.cancel_reason if p.cancelled else "سارية", p.note])
     elif what == "donations":
-        w.writerow(["المتبرع", "المبلغ", "الحملة", "السنة المالية", "التاريخ الفعلي"])
+        w.writerow(["المتبرع", "المبلغ", "الحملة", "السنة المالية", "التاريخ", "مصدر التاريخ"])
         for d in Donation.objects.all():
-            w.writerow([d.donor_name, d.amount, d.campaign, d.year, d.date.isoformat() if d.date else "غير محدد"])
+            w.writerow([d.donor_name, d.amount, d.campaign, d.year, d.date.isoformat() if d.date else "غير محدد",
+                        "مختار (سجل قديم بلا تاريخ)" if d.date_assigned else ("مسجل" if d.date else "")])
     else:
         return HttpResponse(status=404)
     return resp

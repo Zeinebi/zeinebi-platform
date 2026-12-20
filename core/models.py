@@ -84,6 +84,9 @@ class Payment(models.Model):
     recorded_at = models.DateTimeField("تاريخ التسجيل في المنصة", null=True, blank=True, editable=False)
     # year shown in the receipt number, fixed once the receipt exists (R-<year>-<id>)
     receipt_year = models.PositiveIntegerField("سنة الإيصال", null=True, blank=True, editable=False)
+    # the date was CHOSEN (15th of the first month of the period) for an old record that had none,
+    # at the bureau's request, so that statistics are spread over the year (kept for the record)
+    date_assigned = models.BooleanField("تاريخ مختار (سجل قديم بلا تاريخ)", default=False, editable=False)
     note = models.CharField("ملاحظة", max_length=200, blank=True)
     recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
                                     on_delete=models.SET_NULL, editable=False, verbose_name="المسجل")
@@ -194,6 +197,7 @@ class Donation(models.Model):
     year = models.PositiveIntegerField("السنة المالية", null=True, blank=True,
                                        help_text="تملأ تلقائيا من التاريخ إذا تركت فارغة")
     date = models.DateField("التاريخ الفعلي", default=timezone.localdate, null=True, blank=True)
+    date_assigned = models.BooleanField("تاريخ مختار (سجل قديم بلا تاريخ)", default=False, editable=False)
 
     class Meta:
         verbose_name = "تبرع"
@@ -226,6 +230,7 @@ class LedgerEntry(models.Model):
     year = models.PositiveIntegerField("السنة المالية", null=True, blank=True,
                                        help_text="تملأ تلقائيا من التاريخ إذا تركت فارغة")
     date = models.DateField("التاريخ الفعلي", default=timezone.localdate, null=True, blank=True)
+    date_assigned = models.BooleanField("تاريخ مختار (سجل قديم بلا تاريخ)", default=False, editable=False)
     note = models.TextField("تفاصيل", blank=True)
     carryover = models.BooleanField(
         "رصيد مرحل من السنة السابقة", default=False,
