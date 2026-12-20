@@ -15,7 +15,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from . import roles
-from .forms import AccountForm, MemberForm, PaymentEditForm, PaymentForm, ProfileForm
+from .forms import AccountForm, DonationForm, LedgerForm, MemberForm, PaymentEditForm, PaymentForm, ProfileForm
 from .models import (INSTALLMENTS_PER_YEAR, AccountFlag, Achievement, AuditLog, achievement_year_choices, achievement_years, Donation, Installment,
                      LedgerEntry, Member, Message, News, Payment, Reminder, SubscriptionYear)
 from .roles import role_required
@@ -32,14 +32,14 @@ def _ledger_all_years(qs=None):
     """All entries, without the carry-overs that repeat an earlier year's balance
     (only the first year's opening balance is real money coming in)."""
     qs = LedgerEntry.objects.all() if qs is None else qs
-    if qs.dates("date", "year").count() <= 1:  # one year shown: its opening balance counts
+    if qs.values("year").distinct().count() <= 1:  # one year shown: its opening balance counts
         return qs
-    first = LedgerEntry.objects.order_by("date").values_list("date", flat=True).first()
-    return qs.exclude(carryover=True, date__year__gt=first.year) if first else qs
+    first = LedgerEntry.objects.order_by("year").values_list("year", flat=True).first()
+    return qs.exclude(carryover=True, year__gt=first) if first else qs
 
 
 def _ledger(year=None):
-    qs = LedgerEntry.objects.filter(date__year=year) if year else _ledger_all_years()
+    qs = LedgerEntry.objects.filter(year=year) if year else _ledger_all_years()
     rows = {k: list(qs.filter(kind=k).order_by("-amount")) for k in ("in", "out")}
     tin = sum(r.amount for r in rows["in"])
     tout = sum(r.amount for r in rows["out"])
@@ -134,9 +134,9 @@ def finance(request):
     from . import charts as ch
     from django.db.models.functions import TruncMonth
     today = timezone.localdate()
-    years = sorted({d.year for d in LedgerEntry.objects.dates("date", "year")}
-                   | {d.year for d in Payment.objects.dates("date", "year")}
-                   | {d.year for d in Donation.objects.dates("date", "year")} | {today.year}, reverse=True)
+    years = sorted(set(LedgerEntry.objects.values_list("year", flat=True))
+                   | set(Payment.objects.values_list("year", flat=True))
+                   | set(Donation.objects.values_list("year", flat=True)) | {today.year}, reverse=True)
     sel = request.GET.get("y", "all")
     sel = int(sel) if sel.isdigit() and int(sel) in years else None
     income, expense, tin, tout = _ledger(sel)
@@ -158,6 +158,9 @@ def finance(request):
                            for i, r in enumerate(expense)], ch.short(tout), "المصاريف", label="المصاريف حسب البند", unit="أوقية", stack=True),
         "c_month": ch.bars(MONTHS_AR[:last + 1], ser, height=280, label="المداخيل والمصاريف شهريا", show_values=False, width=960),
         "c_month_legend": ch.legend([(n, c) for n, _, c in ser]),
+        "n_undated": (Payment.objects.filter(year=y, date__isnull=True).count()
+                      + Donation.objects.filter(year=y, date__isnull=True).count()
+                      + LedgerEntry.objects.filter(year=y, kind="out", date__isnull=True).count()),
     })
 
 
@@ -345,7 +348,7 @@ def finance_admin(request):
         "tot_paid": sum(r["paid"] for r in rows), "tot_arrears": sum(r["arrears"] for r in rows),
         "n_late": sum(1 for r in rows if r["arrears"] > 0), "n_all": len(rows),
         "tin": tin, "tout": tout, "balance": tin - tout,
-        "donations_total": Donation.objects.filter(date__year=year).aggregate(s=Sum("amount"))["s"] or 0,
+        "donations_total": Donation.objects.filter(year=year).aggregate(s=Sum("amount"))["s"] or 0,
         "recent": Payment.objects.select_related("member").order_by("-id")[:8],
         "n_undated": Payment.objects.filter(year=year, date__isnull=True).count(),
     })
@@ -578,9 +581,9 @@ def export_csv(request, what):
         for r in _subs_rows(year):
             w.writerow([r["m"].name, r["m"].category, r["inst"], r["paid"], r["due"], r["arrears"]])
     elif what == "ledger":
-        w.writerow(["النوع", "البند", "المبلغ", "التاريخ"])
+        w.writerow(["النوع", "البند", "المبلغ", "السنة المالية", "التاريخ الفعلي"])
         for e in LedgerEntry.objects.all():
-            w.writerow([e.get_kind_display(), e.label, e.amount, e.date])
+            w.writerow([e.get_kind_display(), e.label, e.amount, e.year, e.date.isoformat() if e.date else "غير محدد"])
     elif what == "unpaid":
         inst = Installment.objects.select_related("plan").filter(pk=request.GET.get("inst")).first()
         if inst is None:
@@ -599,9 +602,9 @@ def export_csv(request, what):
                         p.recorded_by.username if p.recorded_by else "استيراد من التقرير",
                         "ملغاة: " + p.cancel_reason if p.cancelled else "سارية", p.note])
     elif what == "donations":
-        w.writerow(["المتبرع", "المبلغ", "الحملة", "التاريخ"])
+        w.writerow(["المتبرع", "المبلغ", "الحملة", "السنة المالية", "التاريخ الفعلي"])
         for d in Donation.objects.all():
-            w.writerow([d.donor_name, d.amount, d.campaign, d.date])
+            w.writerow([d.donor_name, d.amount, d.campaign, d.year, d.date.isoformat() if d.date else "غير محدد"])
     else:
         return HttpResponse(status=404)
     return resp
@@ -755,10 +758,8 @@ def _stats_charts(today, month_rows, by_cat):
                                 unit="أوقية")
 
     # 3. year comparison: subscriptions / donations / expenses
-    from django.db.models.functions import ExtractYear
-    don = dict(Donation.objects.annotate(yy=ExtractYear("date")).values("yy").annotate(s=Sum("amount")).values_list("yy", "s"))
-    exp = dict(LedgerEntry.objects.filter(kind="out").annotate(yy=ExtractYear("date")).values("yy")
-               .annotate(s=Sum("amount")).values_list("yy", "s"))
+    don = dict(Donation.objects.values("year").annotate(s=Sum("amount")).values_list("year", "s"))
+    exp = dict(LedgerEntry.objects.filter(kind="out").values("year").annotate(s=Sum("amount")).values_list("year", "s"))
     sub = dict(Payment.objects.values("year").annotate(s=Sum("amount")).values_list("year", "s"))
     cyears = sorted(set(sub) | set(don) | set(exp) | {today.year})[-4:]
     ser = [("الاشتراكات", [sub.get(v, 0) for v in cyears], ch.BLUE),
@@ -836,9 +837,15 @@ def _shrink_image(field, max_side=1600):
     field.name = name
 
 
+def _date_cell(o):
+    if o.date:
+        return o.date.strftime("%Y-%m-%d")
+    return format_html('<span class="pill brown" title="{}">غير محدد</span>', "منقول من التقرير السنوي بلا تاريخ حقيقي")
+
+
 def _date_years(Model):
-    """Years that have records, plus the current year (there from 1 January)."""
-    ys = {d.year for d in Model.objects.dates("date", "year")} | {timezone.localdate().year}
+    """Financial years that have records, plus the current year (there from 1 January)."""
+    ys = set(Model.objects.values_list("year", flat=True)) | {timezone.localdate().year}
     return [(str(y), str(y)) for y in sorted(ys, reverse=True)]
 
 
@@ -873,27 +880,31 @@ RESOURCES = {
     "donations": dict(
         model=Donation, title="التبرعات", eyebrow="مسؤول المالية", role=roles.FINANCE,
         can_edit=roles.can_edit_finance,
-        fields=["donor_name", "member", "amount", "campaign", "date"], dates=["date"],
+        fields=["donor_name", "member", "amount", "campaign", "year", "date"], dates=["date"], form=DonationForm,
         search=["donor_name", "campaign"],
         filters=[("y", "كل السنوات", lambda: _date_years(Donation)),
+                 ("nodate", "كل التواريخ", lambda: [("1", "بلا تاريخ حقيقي"), ("0", "بتاريخ معروف")]),
                  ("campaign", "كل الحملات", lambda: [(c, c) for c in
                   Donation.objects.order_by("campaign").values_list("campaign", flat=True).distinct()])],
         columns=[("المتبرع", lambda o: o.donor_name, ""), ("المبلغ", lambda o: _m(o.amount), "num"),
-                 ("الحملة", lambda o: o.campaign, ""), ("التاريخ", lambda o: o.date.strftime("%Y-%m-%d"), "")],
+                 ("الحملة", lambda o: o.campaign, ""), ("السنة", lambda o: o.year, "num"),
+                 ("التاريخ الفعلي", _date_cell, "")],
         kpis=lambda qs: [("عدد التبرعات", qs.count(), "in", ""), ("مجموع التبرعات", _m(_sum(qs)), "in", "أوقية قديمة"),
                          ("عدد المتبرعين", qs.values("donor_name").distinct().count(), "bal", "")],
     ),
     "ledger": dict(
         model=LedgerEntry, title="المداخيل والمصاريف", eyebrow="مسؤول المالية", role=roles.FINANCE,
         can_edit=roles.can_edit_finance,
-        fields=["kind", "label", "amount", "date", "carryover", "note"], dates=["date"],
+        fields=["kind", "label", "amount", "year", "date", "carryover", "note"], dates=["date"], form=LedgerForm,
         search=["label", "note"],
         filters=[("y", "كل السنوات", lambda: _date_years(LedgerEntry)),
+                 ("nodate", "كل التواريخ", lambda: [("1", "بلا تاريخ حقيقي"), ("0", "بتاريخ معروف")]),
                  ("kind", "كل البنود", lambda: LedgerEntry.KIND_CHOICES)],
         columns=[("البند", lambda o: o.label, ""),
                  ("النوع", lambda o: format_html('<span class="pill {}">{}</span>',
                                                 "ok" if o.kind == LedgerEntry.INCOME else "no", o.get_kind_display()), ""),
-                 ("المبلغ", lambda o: _m(o.amount), "num"), ("التاريخ", lambda o: o.date.strftime("%Y-%m-%d"), "")],
+                 ("المبلغ", lambda o: _m(o.amount), "num"), ("السنة", lambda o: o.year, "num"),
+                 ("التاريخ الفعلي", _date_cell, "")],
         kpis=lambda qs: [("المداخيل", _m(_sum(_ledger_all_years(qs).filter(kind=LedgerEntry.INCOME))), "in", "أوقية قديمة"),
                          ("المصاريف", _m(_sum(qs.filter(kind=LedgerEntry.EXPENSE))), "out", "أوقية قديمة"),
                          ("الرصيد", _m(_sum(_ledger_all_years(qs).filter(kind=LedgerEntry.INCOME))
@@ -993,8 +1004,8 @@ def manage(request, res):
     for name, label_all, choices in cfg.get("filters", []):
         val = request.GET.get(name, "")
         opts = [(str(v), str(lbl)) for v, lbl in choices()]
-        if val and val in dict(opts) and name == "y":  # year of the date field
-            qs = qs.filter(date__year=int(val))
+        if val and val in dict(opts) and name == "y":  # financial year
+            qs = qs.filter(year=int(val))
         elif val and val in dict(opts) and name == "nodate":  # real payment date known or not
             qs = qs.filter(date__isnull=(val == "1"))
         elif val and val in dict(opts):
@@ -1289,9 +1300,9 @@ def annual_report(request, year):
         for inst in plan.installments.all():
             paid, unpaid = subs.members_by_status(inst)
             insts.append({"inst": inst, "paid": len(paid), "unpaid": len(unpaid)})
-    ledger_in = LedgerEntry.objects.filter(kind="in", date__year=year).order_by("date")
-    ledger_out = LedgerEntry.objects.filter(kind="out", date__year=year).order_by("date")
-    donations = Donation.objects.filter(date__year=year)
+    ledger_in = LedgerEntry.objects.filter(kind="in", year=year).order_by(F("date").asc(nulls_first=True), "id")
+    ledger_out = LedgerEntry.objects.filter(kind="out", year=year).order_by(F("date").asc(nulls_first=True), "id")
+    donations = Donation.objects.filter(year=year)
     subs_total = Payment.objects.filter(year=year).aggregate(s=Sum("amount"))["s"] or 0
     t_in, t_out, t_don = _sum(ledger_in), _sum(ledger_out), _sum(donations)
     AuditLog.log(request.user, "عرض التقرير السنوي", year)

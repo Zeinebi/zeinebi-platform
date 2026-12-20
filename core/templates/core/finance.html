@@ -13,6 +13,6 @@
     <div class="card chart-card"><h3>المداخيل حسب البند</h3>{{ c_in }}</div>
     <div class="card chart-card"><h3>المصاريف حسب البند</h3>{{ c_out }}</div>
     <div class="card chart-card wide-2"><h3>الحركة الشهرية {{ chart_year }}</h3>
-      <p class="muted">الاشتراكات والتبرعات المحصلة مقابل المصاريف، في كل شهر.</p>{{ c_month_legend }}<div class="chart-scroll">{{ c_month }}</div></div>
+      <p class="muted">الاشتراكات والتبرعات المحصلة مقابل المصاريف، في كل شهر، حسب تاريخها الفعلي.{% if n_undated %} {{ n_undated }} عملية منقولة من التقارير السنوية بلا تاريخ لا تظهر هنا، لكنها محسوبة في مجاميع السنة.{% endif %}</p>{{ c_month_legend }}<div class="chart-scroll">{{ c_month }}</div></div>
   </div>
 </div></section>{% endblock %}

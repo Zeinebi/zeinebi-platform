@@ -3,7 +3,7 @@ import datetime
 from django import forms
 from django.utils import timezone
 
-from .models import Member, Payment
+from .models import Donation, LedgerEntry, Member, Payment
 from .roles import ADMIN, FINANCE, MEDIA, MEMBER, CULTURE, ORGANIZATION, RELATIONS
 
 
@@ -115,3 +115,47 @@ class PasswordRequestForm(forms.Form):
         if d.get("website"):
             raise forms.ValidationError("طلب غير صالح.")
         return d
+
+
+class RealDateForm(forms.ModelForm):
+    """Donations and ledger lines: the real date is required for a new entry, never changed once
+    recorded, and can be filled for an old entry imported without one, once verified."""
+
+    def __init__(self, *a, **kw):
+        super().__init__(*a, **kw)
+        f = self.fields["date"]
+        f.label = "التاريخ الفعلي"
+        f.widget = forms.DateInput(attrs={"type": "date", "max": timezone.localdate().isoformat()}, format="%Y-%m-%d")
+        y = self.fields["year"]
+        y.required = False
+        y.help_text = "السنة التي يحسب فيها في التقارير. تترك فارغة لتؤخذ من التاريخ."
+        if self.instance.pk and self.instance.date is not None:
+            f.disabled = True
+            f.help_text = "التاريخ المسجل لا يعدل."
+        elif self.instance.pk:
+            f.required = False
+            f.help_text = "منقول من التقرير السنوي بلا تاريخ. أدخل التاريخ فقط إذا تأكدت منه."
+        else:
+            f.required = True
+
+    def clean_date(self):
+        d = self.cleaned_data.get("date")
+        if self.fields["date"].disabled:
+            return self.instance.date
+        if d is None and not self.instance.pk:
+            raise forms.ValidationError("أدخل التاريخ الفعلي.")
+        if d and d > timezone.localdate():
+            raise forms.ValidationError("لا يمكن أن يكون التاريخ في المستقبل.")
+        return d
+
+
+class DonationForm(RealDateForm):
+    class Meta:
+        model = Donation
+        fields = ["donor_name", "member", "amount", "campaign", "year", "date"]
+
+
+class LedgerForm(RealDateForm):
+    class Meta:
+        model = LedgerEntry
+        fields = ["kind", "label", "amount", "year", "date", "carryover", "note"]

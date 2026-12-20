@@ -201,7 +201,7 @@ class RoleAccessTests(TestCase):
         i25, o25 = sum(a for _, a in INCOME_2025), sum(a for _, a in EXPENSE_2025)
         for total in (sp(i25), sp(o25), sp(i25 - o25)):
             self.assertIn(total, html)
-        self.assertEqual(sum(d.amount for d in Donation.objects.filter(date__year=2025)),
+        self.assertEqual(sum(d.amount for d in Donation.objects.filter(year=2025)),
                          sum(a for _, a in DONORS_2025))
         # all years: the 2026 opening balance repeats 2025's leftover, so it is not added again
         html = self.client.get(reverse("finance")).content.decode()
@@ -1121,3 +1121,64 @@ class RealPaymentDatesTests(TestCase):
         self.client.force_login(User.objects.get(username="member"))
         self.assertEqual(self.client.get(reverse("finance_monthly")).status_code, 403)
         self.assertEqual(self.client.get(reverse("my_space")).status_code, 200)
+
+
+class LedgerDonationDatesTests(TestCase):
+    """Donations and ledger lines: financial year kept apart from the real date, never invented."""
+
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed", "--reset", "--no-file", stdout=io.StringIO())
+
+    def test_imported_lines_have_year_but_no_date(self):
+        from .models import LedgerEntry
+        for M in (Donation, LedgerEntry):
+            self.assertFalse(M.objects.filter(date__isnull=False).exists(), M)
+            self.assertFalse(M.objects.filter(year__isnull=True).exists(), M)
+        self.assertTrue(Donation.objects.filter(year=2025).exists())
+        self.assertTrue(LedgerEntry.objects.filter(year=2026).exists())
+
+    def test_year_from_date_and_yearly_totals(self):
+        from .models import LedgerEntry
+        e = LedgerEntry.objects.create(kind="out", label="سقاية", amount=5000, date=_dt.date(2026, 3, 4))
+        self.assertEqual(e.year, 2026)
+        n = LedgerEntry.objects.create(kind="out", label="بلا تاريخ", amount=7000, year=2025, date=None)
+        self.assertEqual(n.year, 2025)
+        self.client.force_login(User.objects.get(username="finance"))
+        r = self.client.get(reverse("manage", args=["ledger"]), {"y": "2025", "nodate": "1", "q": "بلا تاريخ"})
+        self.assertIn(n.pk, [row["id"] for row in r.context["rows"]])
+        self.assertNotIn(e.pk, [row["id"] for row in r.context["rows"]])
+        r = self.client.get(reverse("manage", args=["ledger"]), {"nodate": "0"})
+        self.assertEqual([row["id"] for row in r.context["rows"]], [e.pk])
+        self.assertEqual(self.client.get(reverse("annual_report", args=[2025])).status_code, 200)
+        self.assertEqual(self.client.get(reverse("finance"), {"y": 2026}).status_code, 200)
+        self.assertEqual(self.client.get(reverse("stats")).status_code, 403 if not
+                         _roles.has_role(User.objects.get(username="finance"), _roles.ADMIN) else 200)
+        csv_text = self.client.get(reverse("export_csv", args=["ledger"])).content.decode("utf-8")
+        self.assertIn("السنة المالية", csv_text)
+        self.assertIn("غير محدد", csv_text)
+
+    def test_forms_require_real_date_and_keep_it(self):
+        from .forms import DonationForm, LedgerForm
+        from .models import LedgerEntry
+        data = {"kind": "out", "label": "مصروف", "amount": 100, "year": "", "date": ""}
+        self.assertIn("date", LedgerForm(data=data).errors)
+        data["date"] = (timezone.localdate() + _dt.timedelta(days=2)).isoformat()
+        self.assertIn("date", LedgerForm(data=data).errors)
+        data["date"] = "2026-05-05"
+        f = LedgerForm(data=data)
+        self.assertTrue(f.is_valid(), f.errors)
+        e = f.save()
+        self.assertEqual(e.year, 2026)
+        f = LedgerForm(data={**data, "date": "2026-06-06"}, instance=e)
+        self.assertTrue(f.is_valid(), f.errors)
+        self.assertEqual(f.save().date, _dt.date(2026, 5, 5))  # never changed
+        d = Donation.objects.filter(date__isnull=True).first()
+        base = {"donor_name": d.donor_name, "amount": d.amount, "campaign": d.campaign, "year": d.year}
+        f = DonationForm(data={**base, "date": ""}, instance=d)
+        self.assertTrue(f.is_valid(), f.errors)  # an old entry may stay without date
+        self.assertIsNone(f.save().date)
+        f = DonationForm(data={**base, "date": "2026-02-01"}, instance=d)
+        self.assertTrue(f.is_valid(), f.errors)
+        self.assertEqual(f.save().date, _dt.date(2026, 2, 1))  # filled once verified
+        self.assertEqual(LedgerEntry.objects.filter(pk=e.pk).count(), 1)

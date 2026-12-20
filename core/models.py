@@ -144,12 +144,25 @@ class Donation(models.Model):
                                related_name="donations", verbose_name="العضو (إن وجد)")
     amount = models.PositiveIntegerField("المبلغ (أوقية قديمة)")
     campaign = models.CharField("الحملة", max_length=150, default="نشاطات المكتب الموسمية")
-    date = models.DateField("التاريخ", default=timezone.localdate)
+    # financial year the entry belongs to (yearly report, totals). Kept apart from the date,
+    # which is the real day of the operation and stays empty (None) when it is not known.
+    year = models.PositiveIntegerField("السنة المالية", null=True, blank=True,
+                                       help_text="تملأ تلقائيا من التاريخ إذا تركت فارغة")
+    date = models.DateField("التاريخ الفعلي", default=timezone.localdate, null=True, blank=True)
 
     class Meta:
         verbose_name = "تبرع"
         verbose_name_plural = "التبرعات"
-        ordering = ["-date", "-amount"]
+        ordering = ["-year", models.F("date").desc(nulls_last=True), "-amount"]
+
+    def save(self, *args, **kwargs):
+        if not self.year:
+            self.year = self.date.year if self.date else timezone.localdate().year
+        super().save(*args, **kwargs)
+
+    @property
+    def date_label(self):
+        return self.date.strftime("%d/%m/%Y") if self.date else "غير محدد"
 
     def __str__(self):
         return f"{self.donor_name} — {self.amount}"
@@ -163,7 +176,11 @@ class LedgerEntry(models.Model):
     kind = models.CharField("النوع", max_length=3, choices=KIND_CHOICES)
     label = models.CharField("البند", max_length=200)
     amount = models.PositiveIntegerField("المبلغ (أوقية قديمة)")
-    date = models.DateField("التاريخ", default=timezone.localdate)
+    # financial year the entry belongs to (yearly report, totals). Kept apart from the date,
+    # which is the real day of the operation and stays empty (None) when it is not known.
+    year = models.PositiveIntegerField("السنة المالية", null=True, blank=True,
+                                       help_text="تملأ تلقائيا من التاريخ إذا تركت فارغة")
+    date = models.DateField("التاريخ الفعلي", default=timezone.localdate, null=True, blank=True)
     note = models.TextField("تفاصيل", blank=True)
     carryover = models.BooleanField(
         "رصيد مرحل من السنة السابقة", default=False,
@@ -172,7 +189,16 @@ class LedgerEntry(models.Model):
     class Meta:
         verbose_name = "قيد مالي"
         verbose_name_plural = "المداخيل والمصاريف"
-        ordering = ["-date", "-amount"]
+        ordering = ["-year", models.F("date").desc(nulls_last=True), "-amount"]
+
+    def save(self, *args, **kwargs):
+        if not self.year:
+            self.year = self.date.year if self.date else timezone.localdate().year
+        super().save(*args, **kwargs)
+
+    @property
+    def date_label(self):
+        return self.date.strftime("%d/%m/%Y") if self.date else "غير محدد"
 
     def __str__(self):
         return f"{self.get_kind_display()}: {self.label} ({self.amount})"

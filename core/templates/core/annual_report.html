@@ -25,10 +25,10 @@
 
   <div class="grid g2" style="margin-top:22px">
     <div><h2>المداخيل</h2><div class="tablebox"><table><tbody>
-      {% for e in ledger_in %}<tr><td>{{ e.label }}</td><td>{{ e.date|date:"d/m" }}</td><td class="num">{{ e.amount|money }}</td></tr>{% empty %}<tr><td>لا توجد بنود.</td></tr>{% endfor %}
+      {% for e in ledger_in %}<tr><td>{{ e.label }}</td><td>{{ e.date|date:"d/m"|default:"—" }}</td><td class="num">{{ e.amount|money }}</td></tr>{% empty %}<tr><td>لا توجد بنود.</td></tr>{% endfor %}
       <tr><th colspan="2">المجموع</th><th class="num">{{ t_in|money }}</th></tr></tbody></table></div></div>
     <div><h2>المصاريف</h2><div class="tablebox"><table><tbody>
-      {% for e in ledger_out %}<tr><td>{{ e.label }}</td><td>{{ e.date|date:"d/m" }}</td><td class="num">{{ e.amount|money }}</td></tr>{% empty %}<tr><td>لا توجد بنود.</td></tr>{% endfor %}
+      {% for e in ledger_out %}<tr><td>{{ e.label }}</td><td>{{ e.date|date:"d/m"|default:"—" }}</td><td class="num">{{ e.amount|money }}</td></tr>{% empty %}<tr><td>لا توجد بنود.</td></tr>{% endfor %}
       <tr><th colspan="2">المجموع</th><th class="num">{{ t_out|money }}</th></tr></tbody></table></div></div>
   </div>
 

@@ -95,12 +95,12 @@ class Command(BaseCommand):
                                    note="الدفعة الأولى والثانية 2026 — من التقرير")
         for name, amount in DONORS_2026:
             Donation.objects.create(donor_name=name, member=members.get(norm(name)), amount=amount,
-                                    date=D(2026, 10, 25))
+                                    year=2026, date=None)  # the report has no dates
         for label, amount in INCOME:
-            LedgerEntry.objects.create(kind=LedgerEntry.INCOME, label=label, amount=amount, date=D(2026, 10, 25),
+            LedgerEntry.objects.create(kind=LedgerEntry.INCOME, label=label, amount=amount, year=2026, date=None,
                                        carryover=report_2025.is_carryover(label))
         for label, amount in EXPENSE:
-            LedgerEntry.objects.create(kind=LedgerEntry.EXPENSE, label=label, amount=amount, date=D(2026, 10, 25))
+            LedgerEntry.objects.create(kind=LedgerEntry.EXPENSE, label=label, amount=amount, year=2026, date=None)
         report_2025.load()
         for i, (y, ar, fr) in enumerate(ACHIEVEMENTS):
             Achievement.objects.create(year=y, text=ar, text_fr=fr, order=i)
