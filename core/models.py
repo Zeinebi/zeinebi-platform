@@ -75,7 +75,7 @@ class Payment(models.Model):
     installments = models.DecimalField("عدد الدفعات", max_digits=3, decimal_places=1, default=1,
                                        help_text="كل دفعة = 4 أشهر من الاشتراك")
     amount = models.PositiveIntegerField("المبلغ (أوقية قديمة)", blank=True,
-                                         help_text="يحسب تلقائيا إذا ترك فارغا")
+                                         help_text="يُحسب تلقائياً إذا تُرك فارغاً")
     # the day the member actually paid: never invented. Empty (None) = not known yet (old records
     # imported from the yearly reports, which give totals per member but no dates), until verified.
     # It is NOT the due date: that is the period of each installment (Installment.start_date/end_date).
@@ -86,7 +86,7 @@ class Payment(models.Model):
     receipt_year = models.PositiveIntegerField("سنة الإيصال", null=True, blank=True, editable=False)
     # the date was CHOSEN (15th of the first month of the period) for an old record that had none,
     # at the bureau's request, so that statistics are spread over the year (kept for the record)
-    date_assigned = models.BooleanField("تاريخ مختار (سجل قديم بلا تاريخ)", default=False, editable=False)
+    date_assigned = models.BooleanField("تاريخ مختار (سجل قديم دون تاريخ)", default=False, editable=False)
     note = models.CharField("ملاحظة", max_length=200, blank=True)
     recorded_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
                                     on_delete=models.SET_NULL, editable=False, verbose_name="المسجل")
@@ -94,7 +94,7 @@ class Payment(models.Model):
     cancelled = models.BooleanField("ملغاة", default=False, editable=False)
     cancel_reason = models.CharField("سبب الإلغاء", max_length=200, blank=True, editable=False)
     cancelled_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL,
-                                     editable=False, related_name="+", verbose_name="ألغاها")
+                                     editable=False, related_name="+", verbose_name="ألغاها المستخدم")
     cancelled_at = models.DateTimeField("تاريخ الإلغاء", null=True, blank=True, editable=False)
 
     objects = ActivePaymentManager()
@@ -179,7 +179,7 @@ class PaymentAllocation(models.Model):
 
     class Meta:
         verbose_name = "توزيع تقديري لدفعة"
-        verbose_name_plural = "التوزيع التقديري للدفعات بلا تاريخ"
+        verbose_name_plural = "التوزيع التقديري للدفعات غير المؤرخة"
         ordering = ["month", "payment_id"]
 
     def __str__(self):
@@ -195,9 +195,9 @@ class Donation(models.Model):
     # financial year the entry belongs to (yearly report, totals). Kept apart from the date,
     # which is the real day of the operation and stays empty (None) when it is not known.
     year = models.PositiveIntegerField("السنة المالية", null=True, blank=True,
-                                       help_text="تملأ تلقائيا من التاريخ إذا تركت فارغة")
+                                       help_text="تُملأ تلقائياً من التاريخ إذا تُركت فارغة")
     date = models.DateField("التاريخ الفعلي", default=timezone.localdate, null=True, blank=True)
-    date_assigned = models.BooleanField("تاريخ مختار (سجل قديم بلا تاريخ)", default=False, editable=False)
+    date_assigned = models.BooleanField("تاريخ مختار (سجل قديم دون تاريخ)", default=False, editable=False)
 
     class Meta:
         verbose_name = "تبرع"
@@ -220,7 +220,7 @@ class Donation(models.Model):
 class LedgerEntry(models.Model):
     """Income/expense line of the office's official accounts (what the public summary shows)."""
     INCOME, EXPENSE = "in", "out"
-    KIND_CHOICES = [(INCOME, "مدخول"), (EXPENSE, "مصروف")]
+    KIND_CHOICES = [(INCOME, "إيراد"), (EXPENSE, "نفقة")]
 
     kind = models.CharField("النوع", max_length=3, choices=KIND_CHOICES)
     label = models.CharField("البند", max_length=200)
@@ -228,17 +228,17 @@ class LedgerEntry(models.Model):
     # financial year the entry belongs to (yearly report, totals). Kept apart from the date,
     # which is the real day of the operation and stays empty (None) when it is not known.
     year = models.PositiveIntegerField("السنة المالية", null=True, blank=True,
-                                       help_text="تملأ تلقائيا من التاريخ إذا تركت فارغة")
+                                       help_text="تُملأ تلقائياً من التاريخ إذا تُركت فارغة")
     date = models.DateField("التاريخ الفعلي", default=timezone.localdate, null=True, blank=True)
-    date_assigned = models.BooleanField("تاريخ مختار (سجل قديم بلا تاريخ)", default=False, editable=False)
+    date_assigned = models.BooleanField("تاريخ مختار (سجل قديم دون تاريخ)", default=False, editable=False)
     note = models.TextField("تفاصيل", blank=True)
     carryover = models.BooleanField(
-        "رصيد مرحل من السنة السابقة", default=False,
-        help_text="مدخول يمثل باقي ميزانية السنة السابقة: يحسب في سنته فقط، ولا يدخل في مجموع كل السنوات حتى لا يحسب مرتين.")
+        "رصيد مرحّل من السنة السابقة", default=False,
+        help_text="إيراد يمثل المتبقي من ميزانية السنة السابقة: يُحسب في سنته فقط، ولا يدخل في مجموع كل السنوات حتى لا يُحسب مرتين.")
 
     class Meta:
         verbose_name = "قيد مالي"
-        verbose_name_plural = "المداخيل والمصاريف"
+        verbose_name_plural = "الإيرادات والنفقات"
         ordering = ["-year", models.F("date").desc(nulls_last=True), "-amount"]
 
     def save(self, *args, **kwargs):
@@ -260,7 +260,7 @@ def achievement_years():
 
 
 def achievement_year_choices():
-    return [(y, y) for y in achievement_years()] + [("both", "2025 و 2026")]
+    return [(y, y) for y in achievement_years()] + [("both", "2025 و2026")]
 
 
 def guess_achievement_category(text):
@@ -280,16 +280,16 @@ class Achievement(models.Model):
                   ("participation", "مشاركات وتمثيل"), ("finance", "موارد وتمويل"), ("other", "أخرى")]
     year = models.CharField("السنة", max_length=10, choices=achievement_year_choices)
     category = models.CharField("النوع", max_length=20, choices=CATEGORIES, blank=True,
-                                help_text="يحدد الأيقونة واللون في صفحة المنجزات. إذا ترك فارغا يختار تلقائيا من النص.")
+                                help_text="يحدد الأيقونة واللون في صفحة الإنجازات. إذا تُرك فارغاً، يُختار تلقائياً من النص.")
     text = models.TextField("النص بالعربية")
     text_fr = models.TextField("النص بالفرنسية", blank=True)
     order = models.PositiveIntegerField("الترتيب", default=0)
     image = models.ImageField("صورة", upload_to="achievements/", blank=True,
-                              help_text="اختيارية، ويصغر حجمها تلقائيا عند الحفظ.")
+                              help_text="اختيارية، ويُصغَّر حجمها تلقائياً عند الحفظ.")
 
     class Meta:
         verbose_name = "إنجاز"
-        verbose_name_plural = "المنجزات"
+        verbose_name_plural = "الإنجازات"
         ordering = ["order", "id"]
 
     def __str__(self):
@@ -305,7 +305,7 @@ class News(models.Model):
     title = models.CharField("العنوان", max_length=200)
     body = models.TextField("النص")
     is_public = models.BooleanField("علني", default=True,
-                                    help_text="إذا لم يحدد، يكون إعلانا داخليا لا يراه إلا الأعضاء.")
+                                    help_text="إذا لم يُحدَّد هذا الخيار، يكون إعلاناً داخلياً لا يطلع عليه إلا الأعضاء.")
     published = models.BooleanField("منشور", default=True)
     created = models.DateTimeField("تاريخ النشر", default=timezone.now)
     author = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True,
@@ -376,7 +376,7 @@ class Installment(models.Model):
     amount_500 = models.PositiveIntegerField("قيمة الدفعة — فئة 500", default=2000)
     amount_1000 = models.PositiveIntegerField("قيمة الدفعة — فئة 1000", default=4000)
     start_date = models.DateField("بداية الدفعة")
-    end_date = models.DateField("نهاية فترة التسديد")
+    end_date = models.DateField("نهاية فترة السداد")
     reminder_first = models.DateField("التذكير الأول", null=True, blank=True)
     reminder_second = models.DateField("التذكير الثاني", null=True, blank=True)
     reminder_final = models.DateField("التذكير الأخير", null=True, blank=True)
@@ -404,7 +404,7 @@ class Installment(models.Model):
         from django.core.exceptions import ValidationError
         errors = {}
         if self.start_date and self.end_date and self.end_date < self.start_date:
-            errors["end_date"] = "لا يمكن أن تسبق نهاية فترة التسديد بدايتها."
+            errors["end_date"] = "لا يمكن أن تسبق نهاية فترة السداد بدايتها."
         if self.start_date:
             for f in ("reminder_first", "reminder_second", "reminder_final"):
                 d = getattr(self, f)
@@ -412,7 +412,7 @@ class Installment(models.Model):
                     errors[f] = "لا يمكن أن يسبق التذكير بداية فترة الدفعة."
         seq = [d for d in (self.reminder_first, self.reminder_second, self.reminder_final) if d]
         if seq != sorted(seq):
-            errors.setdefault("reminder_second", "يجب أن تكون التذكيرات بالترتيب: الأول ثم الثاني ثم الأخير.")
+            errors.setdefault("reminder_second", "يجب أن تكون التذكيرات مرتبة: الأول، ثم الثاني، ثم الأخير.")
         if errors:
             raise ValidationError(errors)
 
@@ -468,7 +468,7 @@ class AuditLog(models.Model):
 
     class Meta:
         verbose_name = "عملية"
-        verbose_name_plural = "سجل النشاط"
+        verbose_name_plural = "سجل العمليات"
         ordering = ["-created", "-id"]
 
     def __str__(self):

@@ -76,7 +76,7 @@ def statement_pdf(member, year):
         c.line(M, 17 * mm, W - M, 17 * mm)
         c.setFillColor(C(MUTED))
         c.setFont("Taj", 8.5)
-        c.drawCentredString(W / 2, 11.5 * mm, ar("كشف صادر عن منصة المكتب. للاستفسار تواصل مع مسؤول المالية."))
+        c.drawCentredString(W / 2, 11.5 * mm, ar("كشف صادر عن منصة المكتب. للاستفسار، يرجى التواصل مع المسؤول المالي."))
         c.setFont("Taj", 8)
         c.drawCentredString(W / 2, 6.5 * mm, f"zeinebi.pythonanywhere.com   ·   {timezone.localtime():%d/%m/%Y %H:%M}   ·   {page}")
 
@@ -93,7 +93,7 @@ def statement_pdf(member, year):
 
     # ---------- three totals ----------
     due, paid, arrears = member.year_due(year), member.year_paid(year), member.year_arrears(year)
-    boxes = [("المستحق حتى اليوم", due, BLUE, BLUE_L), ("المدفوع", paid, GREEN, "#e4f4ec"),
+    boxes = [("المستحق حتى اليوم", due, BLUE, BLUE_L), ("المسدد", paid, GREEN, "#e4f4ec"),
              ("المتأخرات", arrears, RED if arrears else GREEN, "#fbe9e7" if arrears else "#e4f4ec")]
     y -= 9 * mm
     bw, gap, bh = (W - 2 * M - 2 * 6 * mm) / 3, 6 * mm, 22 * mm
@@ -175,11 +175,11 @@ def statement_pdf(member, year):
         for r in subs.member_installments(member, plan, today):
             label = subs.STATE_LABELS[r["state"]][0]
             if r["partial"] and r["state"] != "paid":
-                label += " (جزئيا)"
+                label += " (جزئياً)"
             rows.append([f"الدفعة {r['inst'].ordinal}",
                          f"{r['inst'].start_date:%d/%m} — {r['inst'].end_date:%d/%m/%Y}",
                          _money(r["amount"]), _money(r["remaining"]), (label, colors[r["state"]])])
-        y = table("الدفعات المقررة", ["الدفعة", "فترة التسديد", "القيمة", "المتبقي", "الحالة"],
+        y = table("الدفعات المقررة", ["الدفعة", "فترة السداد", "القيمة", "المتبقي", "الحالة"],
                   [0.17, 0.3, 0.16, 0.16, 0.21], rows, y)
 
     pays = member.payments.filter(year=year).order_by(F("date").asc(nulls_first=True), "id")

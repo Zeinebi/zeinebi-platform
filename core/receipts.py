@@ -111,7 +111,7 @@ def receipt_pdf(p):
     y = H - hh - 15 * mm
     c.setFillColor(C(INK))
     c.setFont("Taj-X", 19)
-    c.drawCentredString(W / 2, y, ar("إيصال تسديد اشتراك"))
+    c.drawCentredString(W / 2, y, ar("إيصال سداد اشتراك"))
     # receipt number pill
     y -= 9 * mm
     label = p.receipt_no
@@ -131,7 +131,7 @@ def receipt_pdf(p):
     c.roundRect(M, by, W - 2 * M, bh, 4 * mm, stroke=1, fill=1)
     c.setFillColor(C(MUTED))
     c.setFont("Taj-B", 10.5)
-    c.drawRightString(W - M - 7 * mm, by + bh - 8 * mm, ar("المبلغ المدفوع"))
+    c.drawRightString(W - M - 7 * mm, by + bh - 8 * mm, ar("المبلغ المسدد"))
     amount = _money(p.amount)
     c.setFillColor(C(INK))
     c.setFont("Taj-X", 26)
@@ -160,19 +160,19 @@ def receipt_pdf(p):
     c.circle(0, 0, sr - 1.6 * mm, stroke=1, fill=0)
     c.setFillColor(col)
     c.setFont("Taj-X", 15)
-    c.drawCentredString(0, -1 * mm, ar("مدفوع" if paid else "ملغاة"))
+    c.drawCentredString(0, -1 * mm, ar("مسددة" if paid else "ملغاة"))
     c.setFont("Taj", 6.5)
     c.drawCentredString(0, -6 * mm, p.date.strftime("%d/%m/%Y") if p.date else str(p.year))
     c.restoreState()
 
     # ---------- details: 2 columns ----------
-    recorder = (p.recorded_by.get_full_name() or p.recorded_by.username) if p.recorded_by else "مسؤول المالية"
+    recorder = (p.recorded_by.get_full_name() or p.recorded_by.username) if p.recorded_by else "المسؤول المالي"
     fields = [
         ("العضو", p.member.name),
         ("الفئة", f"{_money(p.member.category)} أوقية / شهر"),
         ("سنة الاشتراك", str(p.year)),
         ("عدد الدفعات", str(p.installments.normalize()).replace(".", ",")),
-        ("تاريخ التسديد", p.date.strftime("%d/%m/%Y") if p.date else
+        ("تاريخ الدفع", p.date.strftime("%d/%m/%Y") if p.date else
          (f"غير محدد — تقديري: {p.estimated_label}" if p.estimated_label else "غير محدد (من التقرير السنوي)")),
         ("المسجل", recorder),
     ]
@@ -182,7 +182,7 @@ def receipt_pdf(p):
     if p.cancelled:
         c.setFillColor(C(RED))
         c.setFont("Taj-B", 10)
-        c.drawRightString(W - M, by - 6 * mm, ar(f"ألغيت هذه الدفعة ولا تحتسب. السبب: {p.cancel_reason[:60]}"))
+        c.drawRightString(W - M, by - 6 * mm, ar(f"أُلغيت هذه الدفعة ولا تُحتسب. السبب: {p.cancel_reason[:60]}"))
         top -= 7 * mm
     for i, (lab, val) in enumerate(fields):
         col_i, row_i = i % 2, i // 2
@@ -213,7 +213,7 @@ def receipt_pdf(p):
     sy0 = max(27 * mm, min(34 * mm, y - 15 * mm))
     c.setFillColor(C(MUTED))
     c.setFont("Taj", 9)
-    c.drawRightString(W - M, sy0 + 9 * mm, ar("توقيع مسؤول المالية"))
+    c.drawRightString(W - M, sy0 + 9 * mm, ar("توقيع المسؤول المالي"))
     c.setStrokeColor(C(LINE))
     c.setLineWidth(0.8)
     c.line(W - M - 48 * mm, sy0, W - M, sy0)
@@ -228,7 +228,7 @@ def receipt_pdf(p):
     c.line(M, 17 * mm, W - M, 17 * mm)
     c.setFillColor(C(MUTED))
     c.setFont("Taj", 8.5)
-    c.drawCentredString(W / 2, 11.5 * mm, ar("إيصال صادر عن منصة المكتب، ويمكن التحقق منه لدى مسؤول المالية."))
+    c.drawCentredString(W / 2, 11.5 * mm, ar("إيصال صادر عن منصة المكتب، ويمكن التحقق منه لدى المسؤول المالي."))
     c.setFont("Taj", 8)
     c.drawCentredString(W / 2, 6.5 * mm, f"zeinebi.pythonanywhere.com   ·   {timezone.localtime():%d/%m/%Y %H:%M}")
 

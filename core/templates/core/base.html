@@ -11,7 +11,7 @@
 <meta property="og:locale" content="ar_AR">
 <meta property="og:site_name" content="مكتب شباب منظمة بلات للتكافل الاجتماعي والتنمية">
 <meta property="og:title" content="{% block og_title %}مكتب شباب منظمة بلات للتكافل الاجتماعي والتنمية{% endblock %}">
-<meta property="og:description" content="{% block og_description %}جيل شبابي واع ومسؤول، يخدم مجتمعه ووطنه.{% endblock %}">
+<meta property="og:description" content="{% block og_description %}جيل شبابي واعٍ ومسؤول، يخدم مجتمعه ووطنه.{% endblock %}">
 <meta property="og:url" content="{{ request.scheme }}://{{ request.get_host }}{{ request.path }}">
 <meta property="og:image" content="{{ request.scheme }}://{{ request.get_host }}{% static 'core/og.jpg' %}">
 <meta name="twitter:card" content="summary_large_image">
@@ -33,15 +33,15 @@
     <nav class="links" id="nav">
       <a href="{% url 'home' %}" {% if u == 'home' %}class="active"{% endif %}>الرئيسية</a>
       <a href="{% url 'about' %}" {% if u == 'about' %}class="active"{% endif %}>من نحن</a>
-      <a href="{% url 'achievements' %}" {% if u == 'achievements' %}class="active"{% endif %}>المنجزات</a>
+      <a href="{% url 'achievements' %}" {% if u == 'achievements' %}class="active"{% endif %}>الإنجازات</a>
       {% if user.is_authenticated %}<a href="{% url 'finance' %}" {% if u == 'finance' %}class="active"{% endif %}>المالية</a>{% endif %}
       <a href="{% url 'news' %}" {% if u == 'news' %}class="active"{% endif %}>الأخبار</a>
       <span class="sep"></span>
       {% if user.is_authenticated %}
-        <a href="{% url 'dashboard' %}" class="staff {% if u == 'dashboard' %}active{% endif %}">لوحتي</a>
-        <form class="logout" method="post" action="{% url 'logout' %}">{% csrf_token %}<button>خروج</button></form>
+        <a href="{% url 'dashboard' %}" class="staff {% if u == 'dashboard' %}active{% endif %}">لوحة التحكم</a>
+        <form class="logout" method="post" action="{% url 'logout' %}">{% csrf_token %}<button>تسجيل الخروج</button></form>
       {% else %}
-        <a href="{% url 'login' %}" class="staff {% if u == 'login' %}active{% endif %}">دخول الأعضاء</a>
+        <a href="{% url 'login' %}" class="staff {% if u == 'login' %}active{% endif %}">تسجيل دخول الأعضاء</a>
       {% endif %}
     </nav>
   </div>

@@ -9,18 +9,18 @@
     </select>
     <select name="state" onchange="this.form.submit()" aria-label="حالة الرسالة">
       <option value="">كل الحالات</option>
-      <option value="open" {% if state == 'open' %}selected{% endif %}>لم تعالج</option>
+      <option value="open" {% if state == 'open' %}selected{% endif %}>غير معالجة</option>
       <option value="done" {% if state == 'done' %}selected{% endif %}>تمت معالجتها</option>
     </select>
     <noscript><button class="btn line sm">عرض</button></noscript>
-    {% if n_open %}<span class="pill no">{{ n_open }} لم تعالج</span>{% endif %}
+    {% if n_open %}<span class="pill no">غير معالجة: {{ n_open }}</span>{% endif %}
   </form>
   <div class="grid">{% for m in items %}
     <div class="card msg" {% if m.handled %}style="opacity:.6"{% endif %}>
       <span class="pill {% if m.kind == 'join' %}mid{% elif m.kind == 'reset' %}no{% else %}ok{% endif %}">{{ m.get_kind_display }}</span>
       <b>{{ m.name }}</b> {% if m.phone %}— <bdi>{{ m.phone }}</bdi>{% endif %} <small style="color:var(--muted)">{{ m.created|date:"d/m/Y H:i" }}</small>
       <p style="margin-top:8px">{{ m.body|linebreaksbr }}</p>
-      {% if m.kind == 'reset' and not m.handled %}<p class="muted" style="font-size:.88rem">تحقق من هوية صاحب الطلب (بالهاتف مثلا)، ثم افتح حسابه واضغط «إعادة تعيين كلمة المرور»، وسيعد الطلب معالجا تلقائيا.
+      {% if m.kind == 'reset' and not m.handled %}<p class="muted" style="font-size:.88rem">تحقق من هوية صاحب الطلب (عبر الهاتف مثلاً)، ثم افتح حسابه واضغط «إعادة تعيين كلمة المرور»، وسيُعدّ الطلب معالَجاً تلقائياً.
         <a class="btn line sm" href="{% url 'accounts_admin' %}?q={{ m.name|urlencode }}">فتح الحسابات ←</a></p>{% endif %}
       {% if not m.handled %}<form method="post" style="margin-top:10px">{% csrf_token %}<input type="hidden" name="id" value="{{ m.pk }}"><button class="btn line sm">✓ تمت المعالجة</button></form>{% endif %}
     </div>

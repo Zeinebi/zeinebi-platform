@@ -59,7 +59,7 @@ def set_installment_count(plan, count):
     existing = list(plan.installments.order_by("number"))
     for inst in existing[count:]:
         if inst.reminders.exists():
-            raise ValueError(f"لا يمكن حذف الدفعة {inst.ordinal}: صدرت لها تذكيرات.")
+            raise ValueError(f"لا يمكن حذف الدفعة {inst.ordinal}: أُنشئت لها تذكيرات.")
     for inst in existing[count:]:
         inst.delete()
     for n in range(len(existing) + 1, count + 1):
@@ -201,15 +201,15 @@ def reminder_text(inst, kind):
     year, ordinal, end = inst.plan.year, inst.ordinal, inst.end_date.strftime("%d/%m/%Y")
     if kind == Reminder.FIRST:
         return ("تذكير بالاشتراكات",
-                f"بدأت فترة تسديد الدفعة {ordinal} من اشتراكات سنة {year}.\n"
-                f"نذكر الأعضاء بضرورة تسديدها لدى مسؤول المالية قبل {end}.")
+                f"بدأت فترة سداد الدفعة {ordinal} من اشتراكات سنة {year}.\n"
+                f"نذكّر الأعضاء بضرورة سدادها لدى المسؤول المالي قبل {end}.")
     if kind == Reminder.SECOND:
-        return ("تذكير ثان بالاشتراكات",
-                f"نذكر الأعضاء الذين لم يسددوا بعد الدفعة {ordinal} من اشتراكات سنة {year} "
-                f"بضرورة تسديدها قبل انتهاء الفترة المحددة في {end}.")
+        return ("تذكير ثانٍ بالاشتراكات",
+                f"نذكّر الأعضاء الذين لم يسددوا بعدُ الدفعة {ordinal} من اشتراكات سنة {year} "
+                f"بضرورة سدادها قبل انتهاء الفترة المحددة في {end}.")
     return ("تذكير أخير بالاشتراكات",
-            f"تذكير أخير: تنتهي فترة تسديد الدفعة {ordinal} من اشتراكات سنة {year} في {end}.\n"
-            "يرجى من الأعضاء الذين لم يسددوا بعد المبادرة بالتسديد لدى مسؤول المالية.")
+            f"تذكير أخير: تنتهي فترة سداد الدفعة {ordinal} من اشتراكات سنة {year} في {end}.\n"
+            "يرجى من الأعضاء الذين لم يسددوا بعدُ المبادرة إلى السداد لدى المسؤول المالي.")
 
 
 def create_reminder(inst, kind, now=None):
@@ -247,7 +247,7 @@ def run_reminders(today=None, log=None):
             r = create_reminder(inst, kind)
             if r is not None:
                 created.append(r)
-                log(f"{r.get_kind_display()} — الدفعة {inst.ordinal} {plan.year}: {r.recipients} عضوا.")
+                log(f"{r.get_kind_display()} — الدفعة {inst.ordinal} {plan.year}، عدد الأعضاء المعنيين: {r.recipients}.")
     return created
 
 

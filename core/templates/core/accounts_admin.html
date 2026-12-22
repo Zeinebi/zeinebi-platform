@@ -1,9 +1,9 @@
-{% extends "core/base.html" %}
+{% extends "core/base.html" %}{% load core_extras %}
 {% block title %}الحسابات والأدوار — {% endblock %}
 {% block content %}<section><div class="wrap">
   <div class="eyebrow">المدير</div><h1 class="page">الحسابات والأدوار</h1>
   <div class="grid g4" style="margin-bottom:18px">
-    <div class="card kpi in"><small>كل الحسابات</small><b>{{ n_all }}</b><span class="unit">{{ n_active }} مفعل</span></div>
+    <div class="card kpi in"><small>كل الحسابات</small><b>{{ n_all }}</b><span class="unit">المفعّلة: {{ n_active }}</span></div>
     {% for value, label in roles_list reversed %}{% if value in staff_roles %}
     <div class="card kpi bal"><small>{{ label }}</small><b>{% for k, n in counts.items %}{% if k == value %}{{ n }}{% endif %}{% endfor %}</b></div>
     {% endif %}{% endfor %}
@@ -12,7 +12,7 @@
     <div>
       <form class="toolbar" method="get">
         <input type="search" name="q" value="{{ q }}" placeholder="ابحث باسم المستخدم أو الاسم…" aria-label="بحث في الحسابات">
-        <select name="role" onchange="this.form.submit()" aria-label="فرز حسب الدور">
+        <select name="role" onchange="this.form.submit()" aria-label="تصفية حسب الدور">
           <option value="all" {% if role == 'all' %}selected{% endif %}>كل الأدوار</option>
           {% for value, label in roles_list %}<option value="{{ value }}" {% if role == value %}selected{% endif %}>{{ label }}</option>{% endfor %}
         </select>
@@ -23,9 +23,9 @@
         <thead><tr><th>الحساب</th><th>الدور</th><th>العضو المرتبط</th><th>الحالة</th><th></th></tr></thead>
         <tbody>{% for r in rows %}<tr{% if editing and editing.pk == r.u.pk %} class="row-on"{% endif %}>
           <td><b dir="ltr">{{ r.u.username }}</b>{% if r.u.get_full_name %}<small class="sub">{{ r.u.get_full_name }}</small>{% endif %}</td>
-          <td>{% if r.role == 'المدير' or r.role == 'مشرف تقني' %}<span class="pill no">{{ r.role }}</span>{% elif r.role == 'مسؤول المالية' %}<span class="pill mid">{{ r.role }}</span>{% elif r.role == 'مسؤول الإعلام' %}<span class="pill brown">{{ r.role }}</span>{% elif r.role in bureau_posts %}<span class="pill post">{{ r.role }}</span>{% elif r.role %}<span class="pill ok">{{ r.role }}</span>{% else %}—{% endif %}</td>
+          <td>{% if r.role == 'المدير' or r.role == 'مشرف تقني' %}<span class="pill no">{{ r.role|role_label }}</span>{% elif r.role == 'مسؤول المالية' %}<span class="pill mid">{{ r.role|role_label }}</span>{% elif r.role == 'مسؤول الإعلام' %}<span class="pill brown">{{ r.role|role_label }}</span>{% elif r.role in bureau_posts %}<span class="pill post">{{ r.role|role_label }}</span>{% elif r.role %}<span class="pill ok">{{ r.role|role_label }}</span>{% else %}—{% endif %}</td>
           <td>{{ r.member.name|default:"—" }}</td>
-          <td>{% if r.u.is_active %}<span class="pill ok">مفعل</span>{% else %}<span class="pill brown">موقوف</span>{% endif %}<small class="sub">{% if r.u.last_login %}آخر دخول {{ r.u.last_login|date:"Y-m-d" }}{% else %}لم يدخل بعد{% endif %}</small></td>
+          <td>{% if r.u.is_active %}<span class="pill ok">مفعل</span>{% else %}<span class="pill brown">موقوف</span>{% endif %}<small class="sub">{% if r.u.last_login %}آخر تسجيل دخول: {{ r.u.last_login|date:"Y-m-d" }}{% else %}لم يسجّل الدخول بعد{% endif %}</small></td>
           <td>{% if not r.u.is_superuser or user.is_superuser %}<a class="btn line sm" href="?{{ qs }}edit={{ r.u.pk }}#form">تعديل</a>{% endif %}</td>
         </tr>{% empty %}<tr><td colspan="5">لا توجد نتائج.</td></tr>{% endfor %}</tbody>
       </table></div>
@@ -34,33 +34,33 @@
     <div>
       {% if new_account %}<div class="card pw-card">
         <h3>{% if new_account.new %}تم إنشاء الحساب{% else %}كلمة مرور جديدة{% endif %}</h3>
-        <p>سلم هذه المعلومات إلى صاحب الحساب، فهي <b>لن تظهر مرة أخرى</b>:</p>
+        <p>سلّم هذه المعلومات إلى صاحب الحساب، فهي <b>لن تظهر مرة أخرى</b>:</p>
         <dl><dt>الرابط</dt><dd dir="ltr">{{ request.scheme }}://{{ request.get_host }}{% url 'login' %}</dd>
             <dt>اسم المستخدم</dt><dd dir="ltr">{{ new_account.username }}</dd>
             <dt>كلمة المرور المؤقتة</dt><dd dir="ltr" class="pw">{{ new_account.password }}</dd></dl>
-        <p class="muted">سيطلب منه تغييرها عند أول دخول، من صفحة «تغيير كلمة المرور».</p>
+        <p class="muted">سيُطلب منه تغييرها عند تسجيل الدخول لأول مرة، من صفحة «تغيير كلمة المرور».</p>
       </div>{% endif %}
       <div class="card form-card" id="form"{% if new_account %} style="margin-top:18px"{% endif %}{% if editing or form.errors %} data-focus{% endif %}>
         {% if editing %}<h3>تعديل الحساب: <span dir="ltr">{{ editing.username }}</span></h3>{% else %}<h3>إنشاء حساب</h3>{% endif %}
         <form class="f" method="post" action="{% url 'accounts_admin' %}">{% csrf_token %}
           {% if editing %}<input type="hidden" name="id" value="{{ editing.pk }}">{% endif %}
           {{ form.as_p }}
-          {% if not editing %}<p class="muted" style="font-size:.88rem">تولد كلمة مرور مؤقتة تلقائيا وتظهر لك مرة واحدة.</p>{% endif %}
+          {% if not editing %}<p class="muted" style="font-size:.88rem">يتم إنشاء كلمة مرور مؤقتة تلقائياً، وتظهر لك مرة واحدة فقط.</p>{% endif %}
           <div class="form-btns">
             <button class="btn blue">{% if editing %}حفظ التعديلات{% else %}إنشاء الحساب{% endif %}</button>
             {% if editing %}<a class="btn line" href="{% url 'accounts_admin' %}">إلغاء</a>{% endif %}
           </div>
         </form>
-        {% if editing %}<form method="post" action="{% url 'accounts_admin' %}" class="reset-form" onsubmit="return confirm('توليد كلمة مرور مؤقتة جديدة لهذا الحساب؟ ستلغى كلمة المرور الحالية.')">{% csrf_token %}
+        {% if editing %}<form method="post" action="{% url 'accounts_admin' %}" class="reset-form" onsubmit="return confirm('هل تريد إنشاء كلمة مرور مؤقتة جديدة لهذا الحساب؟ ستُلغى كلمة المرور الحالية.')">{% csrf_token %}
           <input type="hidden" name="id" value="{{ editing.pk }}"><input type="hidden" name="action" value="reset">
           <button class="btn line sm">🔑 إعادة تعيين كلمة المرور</button>
         </form>{% endif %}
       </div>
       <div class="card" style="margin-top:18px"><h3>الأدوار</h3>
         <ul class="role-help">
-          <li><span class="pill ok">عضو</span> صفحة «فضائي»: الاشتراكات والإعلانات الداخلية.</li>
-          <li><span class="pill mid">مسؤول المالية</span> تسجيل الدفعات والتبرعات والحسابات.</li>
-          <li><span class="pill brown">مسؤول الإعلام</span> الأخبار والمنجزات والرسائل.</li>
+          <li><span class="pill ok">عضو</span> صفحة «مساحتي الشخصية»: الاشتراكات والإعلانات الداخلية.</li>
+          <li><span class="pill mid">المسؤول المالي</span> تسجيل الدفعات والتبرعات والإيرادات والنفقات.</li>
+          <li><span class="pill brown">المسؤول الإعلامي</span> الأخبار والإنجازات والرسائل.</li>
           <li><span class="pill no">المدير</span> صلاحيات كاملة، مع الاطلاع على المالية دون تعديلها.</li>
         </ul></div>
     </div>

@@ -101,6 +101,6 @@ class Command(BaseCommand):
                 self.stdout.write(f"warning: {left} undated payments without a period split were left as they are")
             AuditLog.log(None, "تأريخ السجلات القديمة",
                          "اشتراكات وتبرعات",
-                         f"{len(pays)} دفعة (+{n_new} جزءا جديدا) و{len(dons)} تبرعا: 15/01 و15/05 و15/09")
+                         f"عدد الدفعات: {len(pays)} (الأجزاء الجديدة: {n_new})، وعدد التبرعات: {len(dons)}، في 15/01 و15/05 و15/09")
         self.stdout.write(self.style.SUCCESS(f"Done. Totals per member and per year unchanged "
                                              f"({sum(a for a, _ in after.values())})."))

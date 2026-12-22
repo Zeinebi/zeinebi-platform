@@ -107,5 +107,5 @@ class Command(BaseCommand):
             if totals() != before or real_after != real_before:
                 raise CommandError("totals or recorded dates changed: nothing saved")
             AuditLog.log(None, "توزيع التواريخ المختارة على الأشهر", "اشتراكات وتبرعات",
-                         f"{len(changes)} سجلا: كل دفعة داخل فترتها (4 أشهر)، والتبرعات والمصاريف على 12 شهرا، يوم 15")
+                         f"عدد السجلات: {len(changes)}. كل دفعة داخل فترتها (4 أشهر)، والتبرعات والنفقات على 12 شهراً، في اليوم 15")
         self.stdout.write(self.style.SUCCESS(f"Done: {len(changes)} chosen dates spread; totals unchanged."))

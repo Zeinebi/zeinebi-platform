@@ -21,6 +21,15 @@ ORGANIZATION = "مسؤول التنظيم"
 RELATIONS = "مسؤول العلاقات الخارجية"
 BUREAU_POSTS = [CULTURE, ORGANIZATION, RELATIONS]
 
+# The constants above are the group names stored in the database: never change them.
+# These are only the titles shown on the site.
+LABELS = {FINANCE: "المسؤول المالي", MEDIA: "المسؤول الإعلامي"}
+
+
+def label(role):
+    return LABELS.get(role, role)
+
+
 # model -> actions, per staff group (used by the seed command to build the groups)
 GROUP_PERMISSIONS = {
     FINANCE: {

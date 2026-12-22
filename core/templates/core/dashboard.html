@@ -1,14 +1,14 @@
 {% extends "core/base.html" %}{% load core_extras %}
-{% block title %}لوحتي — {% endblock %}
+{% block title %}لوحة التحكم الخاصة بي — {% endblock %}
 {% block content %}<section><div class="wrap">
-  <div class="eyebrow">لوحتي</div>
-  <h1 class="page">مرحبا {{ user.first_name|default:user.username }}</h1>
+  <div class="eyebrow">لوحة التحكم الخاصة بي</div>
+  <h1 class="page">مرحباً {{ user.first_name|default:user.username }}</h1>
   <p class="lead who">صلاحياتك:
     {% if my_member %}<span class="pill ok">عضو</span>{% endif %}
     {% for p in my_posts %}<span class="pill post">{{ p }}</span>{% endfor %}
     {% if is_admin %}<span class="pill no">المدير</span>{% else %}
-      {% if is_finance %}<span class="pill mid">مسؤول المالية</span>{% endif %}
-      {% if is_media %}<span class="pill brown">مسؤول الإعلام</span>{% endif %}{% endif %}
+      {% if is_finance %}<span class="pill mid">المسؤول المالي</span>{% endif %}
+      {% if is_media %}<span class="pill brown">المسؤول الإعلامي</span>{% endif %}{% endif %}
   </p>
   {% if attention %}
   <div class="attn" role="region" aria-label="يحتاج انتباهك">
@@ -21,10 +21,10 @@
   {% if my_member %}
   <div class="grid g3" style="margin-bottom:20px">
     <div class="card due-card {% if not to_pay_total %}okc{% endif %}">
-      <h3>{% if to_pay_total %}عليك الآن: {{ to_pay_total|money }} أوقية{% else %}لا يوجد مبلغ مستحق عليك الآن ✓{% endif %}</h3>
+      <h3>{% if to_pay_total %}المبلغ المستحق عليك حالياً: {{ to_pay_total|money }} أوقية{% else %}لا توجد مبالغ مستحقة عليك حالياً ✓{% endif %}</h3>
       {% for r in to_pay %}<p style="margin:4px 0">الدفعة {{ r.inst.ordinal }} {{ r.inst.plan.year }} — {{ r.remaining|money }}
         {% if r.state == "late" %}<span class="pill no">متأخرة</span>{% else %}<span class="pill mid">قبل {{ r.inst.end_date|date:"d/m" }}</span>{% endif %}</p>{% endfor %}
-      <p style="margin-top:10px"><a class="btn line sm" href="{% url 'my_space' %}">دفعاتي وسجلي ←</a></p>
+      <p style="margin-top:10px"><a class="btn line sm" href="{% url 'my_space' %}">دفعاتي وسجل السداد ←</a></p>
     </div>
     <div class="card"><h3>آخر دفعة سددتها</h3>
       {% if last_payment %}<p>{{ last_payment.date_label }} — {{ last_payment.amount|money }} أوقية</p>
@@ -35,15 +35,15 @@
       {% if last_news %}<time>{{ last_news.created|date:"d/m/Y" }}</time><p><b>{{ last_news.title }}</b><br>{{ last_news.body|truncatechars:160|linebreaksbr }}</p>
         {% if last_news.my_due %}<p><span class="pill no">المستحق عليك: {{ last_news.my_due|money }} أوقية</span></p>{% endif %}
         <p><a href="{% url 'news' %}">كل الإعلانات ←</a></p>
-      {% else %}<p class="muted">لا توجد إعلانات حاليا.</p>{% endif %}
+      {% else %}<p class="muted">لا توجد إعلانات حالياً.</p>{% endif %}
     </div>
   </div>
   {% endif %}
   <div class="tiles">
     {% if my_member %}
     <a class="tile t-blue" href="{% url 'my_space' %}">
-      <span class="tile-ico">{% icon "user" %}</span><h3 class="tile-title">فضائي</h3>
-      <span class="tile-sub">ملفي واشتراكاتي ومتأخراتي والإعلانات الداخلية.</span>{% icon "user" "tile-wm" %}</a>
+      <span class="tile-ico">{% icon "user" %}</span><h3 class="tile-title">مساحتي الشخصية</h3>
+      <span class="tile-sub">بياناتي واشتراكاتي ومتأخراتي، والإعلانات الداخلية.</span>{% icon "user" "tile-wm" %}</a>
     {% endif %}
     {% if is_finance %}
     <a class="tile t-gold" href="{% url 'finance_admin' %}">
@@ -51,9 +51,9 @@
       <span class="tile-sub">{% if can_edit_finance %}حالة كل عضو، وتسجيل الدفعات، والتصدير إلى Excel.{% else %}حالة كل عضو والتصدير إلى Excel.{% endif %}</span>{% icon "wallet" "tile-wm" %}</a>
     <a class="tile t-gold" href="{% url 'schedule_admin' %}">
       <span class="tile-ico">{% icon "calendar" %}</span><h3 class="tile-title">جدول الاشتراكات والتذكيرات</h3>
-      <span class="tile-sub">مواعيد الدفعات ومبالغها، والتذكيرات التلقائية، ومن سدد ومن لم يسدد.</span>{% icon "calendar" "tile-wm" %}</a>
+      <span class="tile-sub">مواعيد الدفعات ومبالغها، والتذكيرات التلقائية، وحالة سداد الأعضاء.</span>{% icon "calendar" "tile-wm" %}</a>
     <a class="tile t-gold" href="{% url 'manage' 'ledger' %}">
-      <span class="tile-ico">{% icon "book" %}</span><h3 class="tile-title">المداخيل والمصاريف</h3>
+      <span class="tile-ico">{% icon "book" %}</span><h3 class="tile-title">الإيرادات والنفقات</h3>
       <span class="tile-sub">بنود التقرير المالي العام.</span>{% icon "book" "tile-wm" %}</a>
     <a class="tile t-gold" href="{% url 'manage' 'donations' %}">
       <span class="tile-ico">{% icon "gift" %}</span><h3 class="tile-title">التبرعات</h3>
@@ -62,19 +62,19 @@
     {% if is_media %}
     <a class="tile t-brown" href="{% url 'manage' 'news' %}">
       <span class="tile-ico">{% icon "news" %}</span><h3 class="tile-title">الأخبار والإعلانات</h3>
-      <span class="tile-sub">نشر الأخبار العامة والإعلانات الداخلية للأعضاء، وتعديلها.</span>{% icon "news" "tile-wm" %}</a>
+      <span class="tile-sub">نشر الأخبار العلنية والإعلانات الداخلية وتعديلها.</span>{% icon "news" "tile-wm" %}</a>
     <a class="tile t-brown" href="{% url 'manage' 'achievements' %}">
-      <span class="tile-ico">{% icon "trophy" %}</span><h3 class="tile-title">المنجزات</h3>
+      <span class="tile-ico">{% icon "trophy" %}</span><h3 class="tile-title">الإنجازات</h3>
       <span class="tile-sub">إضافة الإنجازات والأنشطة الجديدة.</span>{% icon "trophy" "tile-wm" %}</a>
     <a class="tile {% if unhandled %}t-red{% else %}t-brown{% endif %}" href="{% url 'inbox' %}">
-      <span class="tile-ico">{% icon "mail" %}</span>{% if unhandled %}<span class="tile-badge" aria-label="{{ unhandled }} لم تعالج">{{ unhandled }}</span>{% endif %}<h3 class="tile-title">الرسائل</h3>
+      <span class="tile-ico">{% icon "mail" %}</span>{% if unhandled %}<span class="tile-badge" aria-label="رسائل غير معالجة: {{ unhandled }}">{{ unhandled }}</span>{% endif %}<h3 class="tile-title">الرسائل</h3>
       <span class="tile-sub">الرسائل وطلبات كلمات المرور الجديدة.</span>{% icon "mail" "tile-wm" %}</a>
     {% else %}{# everyone else: read only #}
     <a class="tile t-brown" href="{% url 'news' %}">
       <span class="tile-ico">{% icon "news" %}</span><h3 class="tile-title">الأخبار والإعلانات</h3>
       <span class="tile-sub">آخر أخبار المكتب والإعلانات الداخلية للأعضاء.</span>{% icon "news" "tile-wm" %}</a>
     <a class="tile t-brown" href="{% url 'achievements' %}">
-      <span class="tile-ico">{% icon "trophy" %}</span><h3 class="tile-title">المنجزات</h3>
+      <span class="tile-ico">{% icon "trophy" %}</span><h3 class="tile-title">الإنجازات</h3>
       <span class="tile-sub">إنجازات المكتب وأنشطته.</span>{% icon "trophy" "tile-wm" %}</a>
     {% endif %}
     {% if is_admin %}
@@ -82,14 +82,14 @@
       <span class="tile-ico">{% icon "users" %}</span><h3 class="tile-title">الأعضاء والحسابات</h3>
       <span class="tile-sub">إدارة الأعضاء وحسابات الدخول والأدوار.</span>{% icon "users" "tile-wm" %}</a>
     <a class="tile t-red" href="{% url 'audit' %}">
-      <span class="tile-ico">{% icon "book" %}</span><h3 class="tile-title">سجل النشاط</h3>
-      <span class="tile-sub">من سجل أو ألغى دفعة، ومن عدل عضوا أو حسابا، ومتى.</span>{% icon "book" "tile-wm" %}</a>
+      <span class="tile-ico">{% icon "book" %}</span><h3 class="tile-title">سجل العمليات</h3>
+      <span class="tile-sub">من سجّل دفعة أو ألغاها، ومن عدّل بيانات عضو أو حساب، ومتى.</span>{% icon "book" "tile-wm" %}</a>
     <a class="tile t-red" href="{% url 'stats' %}">
       <span class="tile-ico">{% icon "chart" %}</span><h3 class="tile-title">الإحصائيات</h3>
-      <span class="tile-sub">نسبة التسديد، والمداخيل والمصاريف الشهرية، والتقرير المالي السنوي.</span>{% icon "chart" "tile-wm" %}</a>
+      <span class="tile-sub">نسبة السداد، والإيرادات والنفقات الشهرية، والتقرير المالي السنوي.</span>{% icon "chart" "tile-wm" %}</a>
     {% endif %}
     <a class="tile t-gray" href="{% url 'password_change' %}">
       <span class="tile-ico">{% icon "lock" %}</span><h3 class="tile-title">تغيير كلمة المرور</h3>
-      <span class="tile-sub">غير كلمة المرور المؤقتة عند أول دخول.</span>{% icon "lock" "tile-wm" %}</a>
+      <span class="tile-sub">غيّر كلمة المرور المؤقتة عند تسجيل الدخول لأول مرة.</span>{% icon "lock" "tile-wm" %}</a>
   </div>
 </div></section>{% endblock %}

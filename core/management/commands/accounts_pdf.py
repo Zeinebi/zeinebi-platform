@@ -98,7 +98,7 @@ class Command(BaseCommand):
             c.setFont("Ar", 9)
             c.setFillColor(colors.HexColor("#842029"))
             c.drawRightString(W - M, H - M - 11 * mm, ar(
-                "سري: سلم كل عضو السطر الخاص به فقط، وعليه تغيير كلمة المرور عند أول دخول. أتلف هذه الورقة بعد التوزيع."))
+                "سري: سلّم كل عضو السطر الخاص به فقط، وعليه تغيير كلمة المرور عند تسجيل الدخول لأول مرة. أتلف هذه الورقة بعد التوزيع."))
             c.setFillColor(colors.grey)
             c.drawString(M, H - M - 4 * mm, f"{SITE}   —   {page}")
             y = H - M - 20 * mm
@@ -158,7 +158,7 @@ class Command(BaseCommand):
             c.drawString(x0 + 8 * mm, y0 + sh - 25 * mm, r[idx["كلمة المرور المؤقتة"]])
             c.setFont("Ar", 8)
             c.setFillColor(colors.grey)
-            c.drawRightString(right, y0 + 11 * mm, ar("غير كلمة المرور بعد أول دخول (لوحتي ← تغيير كلمة المرور)"))
+            c.drawRightString(right, y0 + 11 * mm, ar("غيّر كلمة المرور بعد أول تسجيل دخول (لوحة التحكم ← تغيير كلمة المرور)"))
             c.drawRightString(right, y0 + 5 * mm, SITE)
         c.save()
         try:

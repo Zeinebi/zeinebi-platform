@@ -1,8 +1,8 @@
 {% extends "core/base.html" %}{% load core_extras %}
-{% block title %}المنجزات — {% endblock %}
+{% block title %}الإنجازات — {% endblock %}
 {% block content %}<section><div class="wrap">
-  <div class="eyebrow">المنجزات</div><h1 class="page">ما أنجزناه</h1>
-  <p class="lead">حفلات تكريم، وسقاية للمسابقات الوطنية، وقوافل صحية، وأعمال خيرية، ومشاركات في الملتقيات.</p>
+  <div class="eyebrow">الإنجازات</div><h1 class="page">ما أنجزناه</h1>
+  <p class="lead">حفلات تكريم، وسقاية خلال المسابقات الوطنية، وقوافل صحية، وأعمال خيرية، ومشاركات في الملتقيات.</p>
   <div class="filters">
     <a class="chip {% if y == 'all' %}on{% endif %}" href="?y=all">الكل</a>
     {% for yr in years %}<a class="chip {% if y == yr %}on{% endif %}" href="?y={{ yr }}">{{ yr }}</a>
@@ -10,6 +10,6 @@
   </div>
   <div class="tl">{% for a in items %}
     <div class="card ach cat-{{ a.category|default:'other' }}"><span class="yr {% if a.year == latest %}y2026{% elif a.year == 'both' %}both{% endif %}">{% if a.year == 'both' %}2025 · 2026{% else %}{{ a.year }}{% endif %}</span><div>{% if a.category %}<span class="ach-cat">{% ach_icon a.category %}{{ a.get_category_display }}</span>{% endif %}{{ a.text }}{% if a.image %}<img class="ach-img" src="{{ a.image.url }}" alt="" loading="lazy">{% endif %}</div></div>
-  {% empty %}<p>لا توجد منجزات بعد.</p>{% endfor %}</div>
+  {% empty %}<p>لا توجد إنجازات مسجلة بعد.</p>{% endfor %}</div>
   {% include "core/_pagination.html" %}
 </div></section>{% endblock %}

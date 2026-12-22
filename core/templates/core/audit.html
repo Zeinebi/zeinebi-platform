@@ -1,14 +1,14 @@
 {% extends "core/base.html" %}
-{% block title %}سجل النشاط — {% endblock %}
+{% block title %}سجل العمليات — {% endblock %}
 {% block content %}<section><div class="wrap">
-  <div class="eyebrow">المدير</div><h1 class="page">سجل النشاط</h1>
-  <p class="lead">كل العمليات التي يقوم بها أعضاء المكتب على المنصة: تسجيل الدفعات وإلغاؤها، وتعديل الأعضاء والحسابات، والحذف، وتغيير الجداول. لا يمكن تعديل هذا السجل من الموقع.</p>
+  <div class="eyebrow">المدير</div><h1 class="page">سجل العمليات</h1>
+  <p class="lead">سجل الإجراءات التي ينفذها أعضاء المكتب على المنصة: تسجيل الدفعات وإلغاؤها، وتعديل بيانات الأعضاء والحسابات، والحذف، وتغيير الجداول. لا يمكن تعديل هذا السجل من الموقع.</p>
   <form class="toolbar" method="get">
-    <input type="search" name="q" value="{{ q }}" placeholder="ابحث في العمليات…" aria-label="بحث في سجل النشاط">
-    <select name="who" onchange="this.form.submit()" aria-label="فرز حسب المستخدم"><option value="">كل المستخدمين</option>
+    <input type="search" name="q" value="{{ q }}" placeholder="ابحث في العمليات…" aria-label="بحث في سجل العمليات">
+    <select name="who" onchange="this.form.submit()" aria-label="تصفية حسب المستخدم"><option value="">كل المستخدمين</option>
       {% for u in users %}<option value="{{ u }}" {% if u == who %}selected{% endif %}>{{ u }}</option>{% endfor %}</select>
     <button class="btn line sm">بحث</button>
-    <span class="muted" style="margin-inline-start:auto">{{ n_shown }} عملية</span>
+    <span class="muted" style="margin-inline-start:auto">عدد العمليات: {{ n_shown }}</span>
   </form>
   <div class="tablebox"><table>
     <thead><tr><th>التاريخ</th><th>المستخدم</th><th>العملية</th><th>العنصر</th><th>التفاصيل</th></tr></thead>

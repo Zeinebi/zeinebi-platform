@@ -322,7 +322,7 @@ class ManagementPagesTests(TestCase):
     def test_duplicate_username_and_self_demotion_refused(self):
         self.login("admin")
         r = self.client.post(reverse("accounts_admin"), {"username": "finance", "full_name": "x", "role": "عضو"})
-        self.assertContains(r, "اسم المستخدم هذا مستخدم من قبل")
+        self.assertContains(r, "اسم المستخدم هذا محجوز")
         me = User.objects.get(username="admin")
         self.client.post(reverse("accounts_admin"), {"id": me.pk, "username": "admin", "full_name": "x",
                                                       "role": "عضو", "is_active": "on"})
@@ -781,7 +781,7 @@ class ImprovementsTests(TestCase):
     def test_member_dashboard_summary(self):
         self.login(self.member_user)
         html = self.client.get(reverse("dashboard")).content.decode()
-        self.assertTrue("عليك الآن" in html or "لا شيء مستحق عليك" in html)
+        self.assertTrue("المبلغ المستحق عليك حالياً" in html or "لا توجد مبالغ مستحقة عليك حالياً" in html)
         self.assertIn("آخر إعلان", html)
 
     # 7. password request
@@ -821,7 +821,7 @@ class ImprovementsTests(TestCase):
         self.login("admin")
         html = self.client.get(reverse("stats")).content.decode()
         for title in ("منحنى التحصيل", "حالة الأعضاء", "توزيع المتأخرات", "مقارنة السنوات", "الفئات",
-                      "المصاريف حسب البند", "تطور الصافي", "أثر التذكيرات"):
+                      "النفقات حسب البند", "تطور الصافي", "أثر التذكيرات"):
             self.assertIn(title, html)
         self.assertGreaterEqual(html.count('<svg class="chart"'), 7)
         self.login(self.member_user)
@@ -836,9 +836,9 @@ class ImprovementsTests(TestCase):
         self.assertGreaterEqual(html.count('<svg class="chart"'), 2)
         self.client.logout()
         html = self.client.get(reverse("home")).content.decode()
-        self.assertIn("منجزاتنا عبر السنين", html)
+        self.assertIn("إنجازاتنا عبر السنين", html)
         self.assertIn("data-count", html)
-        self.assertNotIn("الرصيد", html.split("منجزاتنا عبر السنين")[1])  # no money figures for visitors
+        self.assertNotIn("الرصيد", html.split("إنجازاتنا عبر السنين")[1])  # no money figures for visitors
 
     # 11. whatsapp
     def test_whatsapp_links(self):
@@ -913,7 +913,7 @@ class SiteReviewTests(TestCase):
         self.login("member")
         r = self.client.get(reverse("members_admin"))
         self.assertEqual(r.status_code, 403)
-        self.assertIn("لا تملك صلاحية", r.content.decode())
+        self.assertIn("ليس لديك صلاحية الوصول", r.content.decode())
         from django.template.loader import render_to_string
         self.assertIn("حدث خطأ مؤقت", render_to_string("500.html"))
 
@@ -927,7 +927,7 @@ class SiteReviewTests(TestCase):
         u.save()
         r = self.client.post(url, {"username": "member", "password": "Right-pass-2026"})
         self.assertEqual(r.status_code, 200)  # still locked, even with the right password
-        self.assertIn("تم إيقاف الدخول مؤقتا", r.content.decode())
+        self.assertIn("تم إيقاف تسجيل الدخول مؤقتاً", r.content.decode())
         self.assertFalse(r.wsgi_request.user.is_authenticated)
         from django.core.cache import cache
         cache.clear()
@@ -951,12 +951,12 @@ class SiteReviewTests(TestCase):
         Message.objects.create(kind=Message.RESET, name="عضو", phone="22000000", body="طلب")
         html = self.client.get(reverse("dashboard")).content.decode()
         self.assertIn("يحتاج انتباهك", html)
-        self.assertIn("طلبات كلمة مرور تنتظر", html)
+        self.assertIn("طلبات كلمة مرور قيد الانتظار", html)
         self.assertIn("tile-badge", html)
         self.login("finance")
         html = self.client.get(reverse("dashboard")).content.decode()
         self.assertIn("أعضاء عليهم متأخرات", html)
-        self.assertNotIn("طلبات كلمة مرور تنتظر", html)
+        self.assertNotIn("طلبات كلمة مرور قيد الانتظار", html)
         self.login("member")
         self.assertNotIn("يحتاج انتباهك", self.client.get(reverse("dashboard")).content.decode())
 
@@ -1010,7 +1010,7 @@ class SiteReviewTests(TestCase):
         self.login("finance")
         html = self.client.get(reverse("schedule_admin")).content.decode()
         self.assertIn("رسالة تذكير للمجموعة", html)
-        self.assertIn("يرجى التسديد لدى مسؤول المالية", html)
+        self.assertIn("يرجى السداد لدى المسؤول المالي", html)
         html = self.client.get(reverse("manage", args=["ledger"])).content.decode()
         self.assertIn('id="form"', html)
         self.assertIn('href="#form"', html)

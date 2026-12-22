@@ -9,7 +9,7 @@
     <div>
       <form class="toolbar" method="get">
         <input type="search" name="q" value="{{ q }}" placeholder="ابحث…" aria-label="بحث في {{ cfg.title }}">
-        {% for f in filters %}<select name="{{ f.name }}" onchange="this.form.submit()" aria-label="فرز: {{ f.all }}">
+        {% for f in filters %}<select name="{{ f.name }}" onchange="this.form.submit()" aria-label="تصفية: {{ f.all }}">
           <option value="">{{ f.all }}</option>
           {% for v, lbl in f.options %}<option value="{{ v }}" {% if f.value == v %}selected{% endif %}>{{ lbl }}</option>{% endfor %}
         </select>{% endfor %}
@@ -38,12 +38,12 @@
             {% if editing %}<a class="btn line" href="{% url 'manage' res %}">إلغاء</a>{% endif %}
           </div>
         </form>
-        {% if editing and cfg.cancel_only %}<form method="post" action="{% url 'manage' res %}" class="reset-form f" onsubmit="return confirm('إلغاء هذه الدفعة؟ تبقى في السجل ولا تحتسب.')">{% csrf_token %}
+        {% if editing and cfg.cancel_only %}<form method="post" action="{% url 'manage' res %}" class="reset-form f" onsubmit="return confirm('هل تريد إلغاء هذه الدفعة؟ ستبقى في السجل ولن تُحتسب.')">{% csrf_token %}
           <input type="hidden" name="id" value="{{ editing.pk }}"><input type="hidden" name="action" value="cancel">
           <p><label for="id_reason">سبب الإلغاء</label><input id="id_reason" name="reason" required maxlength="200" placeholder="مثال: دفعة مسجلة مرتين"></p>
           <button class="btn line sm danger">إلغاء الدفعة</button>
         </form>
-        {% elif editing %}<form method="post" action="{% url 'manage' res %}" class="reset-form" onsubmit="return confirm('حذف هذا العنصر نهائيا؟')">{% csrf_token %}
+        {% elif editing %}<form method="post" action="{% url 'manage' res %}" class="reset-form" onsubmit="return confirm('هل تريد حذف هذا العنصر نهائياً؟ لا يمكن التراجع عن الحذف.')">{% csrf_token %}
           <input type="hidden" name="id" value="{{ editing.pk }}"><input type="hidden" name="action" value="delete">
           <button class="btn line sm danger">🗑 حذف</button>
         </form>{% endif %}

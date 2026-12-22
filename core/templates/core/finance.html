@@ -2,7 +2,7 @@
 {% block title %}المالية — {% endblock %}
 {% block content %}<section><div class="wrap">
   <div class="eyebrow">الشفافية المالية</div><h1 class="page">التقرير المالي للمكتب</h1>
-  <p class="lead">المجاميع العامة للمداخيل والمصاريف بالأوقية القديمة. هذه الصفحة متاحة للأعضاء المسجلين فقط.</p>
+  <p class="lead">المجاميع العامة للإيرادات والنفقات بالأوقية القديمة. هذه الصفحة متاحة للأعضاء بعد تسجيل الدخول فقط.</p>
   <div class="filters" aria-label="السنة">
     <a class="chip {% if not sel %}on{% endif %}" href="?y=all">كل السنوات</a>
     {% for yr in years %}<a class="chip {% if sel == yr %}on{% endif %}" href="?y={{ yr }}">{{ yr }}</a>{% endfor %}
@@ -11,10 +11,10 @@
   {% include "core/_ledger.html" %}
   <div class="grid g2 charts">
 {% if sel %}
-    <div class="card chart-card"><h3>المداخيل حسب البند</h3>{{ c_in }}</div>
-    <div class="card chart-card"><h3>المصاريف حسب البند</h3>{{ c_out }}</div>
+    <div class="card chart-card"><h3>الإيرادات حسب البند</h3>{{ c_in }}</div>
+    <div class="card chart-card"><h3>النفقات حسب البند</h3>{{ c_out }}</div>
     {% endif %}
     <div class="card chart-card wide-2"><h3>الحركة الشهرية {{ chart_year }}</h3>
-      <p class="muted">الاشتراكات والتبرعات المحصلة، كل منهما على حدة، مقابل المصاريف، في كل شهر، حسب تاريخها الفعلي.{% if n_estimated %} الاشتراكات التي لا يعرف تاريخ دفعها تظهر بلون فاتح في الشهر الأول من فترتها (تقدير لتنظيم الإحصائيات، وليست تاريخا حقيقيا).{% endif %}{% if n_undated %} {{ n_undated }} تبرعا أو مصروفا منقولا من التقارير السنوية بلا تاريخ لا يظهر هنا، لكنه محسوب في مجاميع السنة.{% endif %}</p>{{ c_month_legend }}<div class="chart-scroll">{{ c_month }}</div></div>
+      <p class="muted">الاشتراكات والتبرعات المحصلة، كلٌّ منهما على حدة، مقابل النفقات في كل شهر، حسب التاريخ المسجل.{% if n_estimated %} تظهر الاشتراكات التي لا يُعرف تاريخ دفعها بلون فاتح في الشهر الأول من فترتها، وهو تقدير لتنظيم الإحصائيات وليس تاريخاً فعلياً.{% endif %}{% if n_undated %} لا تظهر هنا التبرعات والنفقات المنقولة من التقارير السنوية دون تاريخ (عددها: {{ n_undated }})، لكنها محسوبة في مجاميع السنة.{% endif %}</p>{{ c_month_legend }}<div class="chart-scroll">{{ c_month }}</div></div>
   </div>
 </div></section>{% endblock %}

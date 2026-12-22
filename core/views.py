@@ -22,9 +22,9 @@ from .roles import role_required
 from . import subscriptions as subs
 
 GOALS = [
-    ("🌱", "جيل واع ومسؤول", "الرفع من شأن المجتمع البلاتي وتكوين جيل شبابي مسؤول وقادر على خدمة مجتمعه ووطنه."),
-    ("🌙", "المسابقات الرمضانية", "تنظيم المسابقات الرمضانية السنوية واللقاءات الشبابية لتطوير العمل الشبابي والمجتمعي."),
-    ("🎓", "دعم التعليم", "تنظيم السقاية للمسابقات الوطنية وحفلات تكريم المتفوقين ببلدية الغائرة ووادي نودر."),
+    ("🌱", "جيل واعٍ ومسؤول", "الارتقاء بالمجتمع البلاتي، وتكوين جيل شبابي مسؤول وقادر على خدمة مجتمعه ووطنه."),
+    ("🌙", "المسابقات الرمضانية", "تنظيم المسابقات الرمضانية السنوية واللقاءات الشبابية، تطويراً للعمل الشبابي والمجتمعي."),
+    ("🎓", "دعم التعليم", "تنظيم السقاية خلال المسابقات الوطنية، وإقامة حفلات تكريم المتفوقين في بلدية الغائرة ووادي نودر."),
 ]
 
 
@@ -97,14 +97,14 @@ def _achievements_chart():
         return ""
     ys = sorted(counts)
     url = reverse("achievements")
-    return ch.bars(ys, [("المنجزات", [counts[y] for y in ys], ch.GOLD)], height=200, label="المنجزات حسب السنة",
-                   show_values=True, unit="إنجاز", links={y: f"{url}?y={y}" for y in ys})
+    return ch.bars(ys, [("الإنجازات", [counts[y] for y in ys], ch.GOLD)], height=200, label="الإنجازات حسب السنة",
+                   show_values=True, unit="من الإنجازات", links={y: f"{url}?y={y}" for y in ys})
 
 
 VALUES = [
-    ("التضامن", "نقف مع بعضنا ومع مجتمعنا، ونتقاسم الجهد والمسؤولية."),
+    ("التضامن", "يساند بعضنا بعضاً ونقف مع مجتمعنا، ونتقاسم الجهد والمسؤولية."),
     ("الشفافية", "حسابات معلنة للأعضاء، وقرارات تناقش بوضوح."),
-    ("المسؤولية", "كل عضو شريك في الإنجاز وملتزم بواجباته."),
+    ("المسؤولية", "كل عضو شريك في الإنجاز، وملتزم بواجباته."),
     ("التميز", "نشجع العلم والمبادرة، ونكرم المتفوقين."),
 ]
 
@@ -155,15 +155,15 @@ def finance(request):
     if any(est_m):
         ser.append(("اشتراكات بتاريخ تقديري", est_m[:last + 1], "#8fc1e3"))
     ser.append(("التبرعات", don_m[:last + 1], ch.GREEN))
-    ser.append(("المصاريف", out_m[:last + 1], ch.RED))
+    ser.append(("النفقات", out_m[:last + 1], ch.RED))
     return render(request, "core/finance.html", {
         "income": income, "expense": expense, "tin": tin, "tout": tout, "balance": tin - tout, "chart_year": y,
         "years": years, "sel": sel, "balance_label": f"رصيد سنة {sel}" if sel else "الرصيد الحالي",
         "c_in": ch.donut([(r.label, r.amount, ch.PALETTE[i % 8]) for i, r in enumerate(income)],
-                         ch.short(tin), "المداخيل", label="المداخيل حسب البند", unit="أوقية", stack=True),
+                         ch.short(tin), "الإيرادات", label="الإيرادات حسب البند", unit="أوقية", stack=True),
         "c_out": ch.donut([(r.label, r.amount, [ch.RED, "#d9822b", ch.GOLD, "#6b3a1f", "#7c5cbf", "#9aa7b3", ch.BLUE, ch.GREEN][i % 8])
-                           for i, r in enumerate(expense)], ch.short(tout), "المصاريف", label="المصاريف حسب البند", unit="أوقية", stack=True),
-        "c_month": ch.bars(MONTHS_AR[:last + 1], ser, height=280, label="المداخيل والمصاريف شهريا", show_values=False, width=960),
+                           for i, r in enumerate(expense)], ch.short(tout), "النفقات", label="النفقات حسب البند", unit="أوقية", stack=True),
+        "c_month": ch.bars(MONTHS_AR[:last + 1], ser, height=280, label="الإيرادات والنفقات شهرياً", show_values=False, width=960),
         "c_month_legend": ch.legend([(n, c) for n, _, c in ser]),
         "n_estimated": Payment.objects.filter(year=y, date__isnull=True).count(),
         "n_undated": (Donation.objects.filter(year=y, date__isnull=True).count()
@@ -222,20 +222,20 @@ def _attention(u):
     items = []
     if is_admin:
         n = Message.objects.filter(handled=False, kind=Message.RESET).count()
-        items.append({"label": "طلبات كلمة مرور تنتظر", "value": n, "cls": "no" if n else "ok",
-                      "note": "تحقق من الهوية ثم امنح كلمة مرور مؤقتة" if n else "لا توجد طلبات",
+        items.append({"label": "طلبات كلمة مرور قيد الانتظار", "value": n, "cls": "no" if n else "ok",
+                      "note": "تحقق من الهوية، ثم امنح كلمة مرور مؤقتة" if n else "لا توجد طلبات",
                       "href": reverse("inbox") + "?kind=reset&state=open"})
     if is_admin or is_media:
         n = Message.objects.filter(handled=False).exclude(kind=Message.RESET).count()
         if n:
-            items.append({"label": "رسائل لم تعالج", "value": n, "cls": "mid", "note": "في صندوق الوارد",
+            items.append({"label": "رسائل غير معالجة", "value": n, "cls": "mid", "note": "في صندوق الوارد",
                           "href": reverse("inbox") + "?state=open"})
     if is_admin or is_fin:
         today = timezone.localdate()
         rows = _subs_rows(today.year)
         n_late = sum(1 for r in rows if r["arrears"] > 0)
         items.append({"label": f"أعضاء عليهم متأخرات {today.year}", "value": n_late, "cls": "no" if n_late else "ok",
-                      "note": f"من {len(rows)} عضوا نشطا",
+                      "note": f"من أصل {len(rows)} من الأعضاء النشطين",
                       "href": reverse("finance_admin") + f"?year={today.year}&status=late"})
         plan = SubscriptionYear.objects.filter(year=today.year).first()
         insts = list(plan.installments.all()) if plan else []
@@ -246,7 +246,7 @@ def _attention(u):
             nxt = nplan.installments.first() if nplan else None
         if cur:
             unpaid = len(subs.members_by_status(cur)[1])
-            items.append({"label": f"الدفعة {cur.ordinal}: لم يسددها بعد", "value": unpaid, "cls": "mid" if unpaid else "ok",
+            items.append({"label": f"الدفعة {cur.ordinal}: عدد من لم يسددوها بعد", "value": unpaid, "cls": "mid" if unpaid else "ok",
                           "note": f"آخر أجل {cur.end_date:%d/%m/%Y}", "href": reverse("schedule_admin") + f"?year={today.year}"})
         elif nxt:
             items.append({"label": f"الدفعة {nxt.ordinal} من {nxt.plan.year} تبدأ في", "value": f"{nxt.start_date:%d/%m}", "cls": "bal",
@@ -258,12 +258,12 @@ def _attention(u):
 def my_space(request):
     m = getattr(request.user, "member", None)
     if m is None:
-        messages.info(request, "حسابك غير مرتبط بأي عضو. اطلب من المدير ربطه.")
+        messages.info(request, "حسابك غير مرتبط بأي عضو. يرجى أن تطلب من المدير ربطه.")
         return redirect("dashboard")
     form = ProfileForm(request.POST or None, instance=m)
     if request.method == "POST" and form.is_valid():
         form.save()
-        messages.success(request, "تم حفظ بياناتك.")
+        messages.success(request, "تم حفظ بياناتك بنجاح.")
         return redirect("my_space")
     subs.maybe_run_reminders()
     today = timezone.localdate()
@@ -299,8 +299,8 @@ def my_space(request):
         progress = {"done": int(done), "total": n_all, "year": today.year,
                     "ring": ch.ring(round(min(done, n_all) * 100 / n_all), f"{int(done)}/{n_all}", "دفعات")}
     yrs = sorted(summary, key=lambda s: s["year"])
-    ser = [("المدفوع", [s["paid"] for s in yrs], ch.BLUE), ("المستحق", [s["due"] for s in yrs], "#c9d2de")]
-    my_years = ch.bars([str(s["year"]) for s in yrs], ser, height=200, label="ما دفعته في كل سنة")
+    ser = [("المسدد", [s["paid"] for s in yrs], ch.BLUE), ("المستحق", [s["due"] for s in yrs], "#c9d2de")]
+    my_years = ch.bars([str(s["year"]) for s in yrs], ser, height=200, label="المبالغ المسددة في كل سنة")
     my_years_legend = ch.legend([(n, c) for n, _, c in ser])
     return render(request, "core/my_space.html", {
         "m": m, "form": form, "summary": summary, "payments": Payment.all_objects.filter(member=m).select_related("recorded_by").prefetch_related("allocations"),
@@ -407,11 +407,11 @@ def bulk_payments(request):
         note = request.POST.get("note", "").strip()[:200]
         bad = [r["m"].name for r in picked if request.POST.get(f"u_{r['m'].pk}") not in dict(r["opts"])]
         if not picked:
-            messages.error(request, "اختر عضوا واحدا على الأقل.")
+            messages.error(request, "يرجى اختيار عضو واحد على الأقل.")
         elif date is None or date > today:
-            messages.error(request, "تاريخ الدفع غير صحيح.")
+            messages.error(request, "تاريخ الدفع غير صحيح. يرجى التحقق منه.")
         elif bad:
-            messages.error(request, "عدد الدفعات غير صحيح للأعضاء: " + "، ".join(bad))
+            messages.error(request, "عدد الدفعات غير صحيح للأعضاء الآتية أسماؤهم: " + "، ".join(bad))
         else:
             total = 0
             with transaction.atomic():
@@ -422,7 +422,7 @@ def bulk_payments(request):
                     total += p.amount
                     AuditLog.log(request.user, "تسجيل دفعة", p.member,
                                  f"{p.receipt_no} — {p.year} — {p.installments.normalize()} دفعة — {p.amount} (تسجيل جماعي)")
-            messages.success(request, f"تم التسجيل. عدد الأعضاء: {len(picked)}، والمجموع: {total:,} أوقية، ولكل عضو إيصاله.".replace(",", " "))
+            messages.success(request, f"تم تسجيل الدفعات بنجاح. عدد الأعضاء: {len(picked)}، والمجموع: {total:,} أوقية. يتوفر إيصال لكل عضو.".replace(",", " "))
             return redirect(f"{reverse('finance_admin')}?year={year}")
     years = sorted({today.year, today.year - 1, *SubscriptionYear.objects.values_list("year", flat=True)}, reverse=True)
     return render(request, "core/bulk_payments.html", {
@@ -517,7 +517,7 @@ def accounts_admin(request):
             d = form.cleaned_data
             if editing == request.user and (d["role"] != roles.ADMIN and not request.user.is_superuser
                                             or not d["is_active"]):
-                messages.error(request, "لا يمكنك إزالة دور المدير عن حسابك أو إيقافه.")
+                messages.error(request, "لا يمكنك إزالة دور المدير من حسابك أو إيقاف حسابك.")
                 return redirect(f"{request.path}?edit={editing.pk}")
             first, _, last = d["full_name"].strip().partition(" ")
             pw = None
@@ -540,12 +540,12 @@ def accounts_admin(request):
                 d["member"].user = u
                 d["member"].save(update_fields=["user"])
             AuditLog.log(request.user, "إنشاء حساب" if pw else "تعديل حساب", u.username,
-                         f"الدور: {d['role']}، مفعل: {'نعم' if d['is_active'] else 'لا'}"
+                         f"الدور: {roles.label(d['role'])}، مفعل: {'نعم' if d['is_active'] else 'لا'}"
                          + (f"، العضو: {d['member']}" if d["member"] else ""))
             if pw:
                 request.session["new_account"] = {"username": u.username, "password": pw, "new": True}
                 return redirect(f"{request.path}?edit={u.pk}")
-            messages.success(request, f"تم حفظ الحساب {u.username}.")
+            messages.success(request, f"تم حفظ الحساب {u.username} بنجاح.")
             return redirect("accounts_admin")
     else:
         if editing:
@@ -584,7 +584,7 @@ def export_csv(request, what):
     resp.write("﻿")  # BOM so Excel opens Arabic correctly
     w = csv.writer(resp)
     if what == "subscriptions":
-        w.writerow(["الاسم", "الفئة", "عدد الدفعات", "المدفوع", "المستحق", "المتأخرات"])
+        w.writerow(["الاسم", "الفئة", "عدد الدفعات", "المسدد", "المستحق", "المتأخرات"])
         for r in _subs_rows(year):
             w.writerow([r["m"].name, r["m"].category, r["inst"], r["paid"], r["due"], r["arrears"]])
     elif what == "ledger":
@@ -595,7 +595,7 @@ def export_csv(request, what):
         inst = Installment.objects.select_related("plan").filter(pk=request.GET.get("inst")).first()
         if inst is None:
             return HttpResponse(status=404)
-        w.writerow(["الاسم", "الهاتف", "الفئة", "الدفعة", "المبلغ", "نهاية فترة التسديد"])
+        w.writerow(["الاسم", "الهاتف", "الفئة", "الدفعة", "المبلغ", "نهاية فترة السداد"])
         for m in subs.members_by_status(inst)[1]:
             w.writerow([m.name, m.phone, m.category, f"{inst.ordinal} {inst.plan.year}", inst.amount_for(m),
                         inst.end_date.strftime("%d/%m/%Y")])
@@ -606,15 +606,15 @@ def export_csv(request, what):
                   .prefetch_related("allocations").order_by(F("date").asc(nulls_first=True), "id")):
             w.writerow([p.receipt_no, p.member.name, p.year, p.installments, p.amount,
                         p.date.isoformat() if p.date else "غير محدد", p.estimated_label,
-                        "مختار (سجل قديم بلا تاريخ)" if p.date_assigned else ("مسجل" if p.date else ""),
+                        "مختار (سجل قديم دون تاريخ)" if p.date_assigned else ("مسجل" if p.date else ""),
                         timezone.localtime(p.recorded_at).strftime("%Y-%m-%d %H:%M") if p.recorded_at else "",
-                        p.recorded_by.username if p.recorded_by else "استيراد من التقرير",
+                        p.recorded_by.username if p.recorded_by else "منقول من التقرير",
                         "ملغاة: " + p.cancel_reason if p.cancelled else "سارية", p.note])
     elif what == "donations":
         w.writerow(["المتبرع", "المبلغ", "الحملة", "السنة المالية", "التاريخ", "مصدر التاريخ"])
         for d in Donation.objects.all():
             w.writerow([d.donor_name, d.amount, d.campaign, d.year, d.date.isoformat() if d.date else "غير محدد",
-                        "مختار (سجل قديم بلا تاريخ)" if d.date_assigned else ("مسجل" if d.date else "")])
+                        "مختار (سجل قديم دون تاريخ)" if d.date_assigned else ("مسجل" if d.date else "")])
     else:
         return HttpResponse(status=404)
     return resp
@@ -731,7 +731,7 @@ def _stats_charts(today, month_rows, by_cat):
     for i in range(upto):
         a += paid_m[i]; b += exp_m[i]; c += paid_m[i] + est_m[i]
         cum_paid.append(a); cum_exp.append(b); cum_all.append(c)
-    series = [("المحصل بتواريخ حقيقية", cum_paid, ch.BLUE, False)]
+    series = [("المحصل بتواريخ فعلية", cum_paid, ch.BLUE, False)]
     if any(est_m):
         series.insert(0, ("المحصل مع التوزيع التقديري", cum_all, "#8fc1e3", False))
         a = c
@@ -760,18 +760,18 @@ def _stats_charts(today, month_rows, by_cat):
         arrears = sum(m.year_arrears(yy) for yy in years)
         k = math.ceil(arrears / m.installment_amount) if arrears and m.installment_amount else 0
         hist[min(k, 4)] += 1
-    segs = [("مسدد بالكامل", st["full"], ch.GREEN), ("مسدد جزئيا", st["partial"], ch.GOLD),
-            ("لم يدفع شيئا", st["none"], ch.RED)]
+    segs = [("مسدد بالكامل", st["full"], ch.GREEN), ("مسدد جزئياً", st["partial"], ch.GOLD),
+            ("لم يسدد شيئاً", st["none"], ch.RED)]
     if st["nodue"]:
-        segs.append(("لا مستحقات بعد", st["nodue"], "#9aa7b3"))
+        segs.append(("لا توجد مستحقات بعد", st["nodue"], "#9aa7b3"))
     rate = round(st["full"] * 100 / len(members)) if members else 0
-    out["c_status"] = ch.donut(segs, f"{rate}%", "مسدد بالكامل", label="حالة الأعضاء", unit="عضو")
-    out["c_hist"] = ch.bars(["لا متأخرات", "دفعة واحدة", "دفعتان", "3 دفعات", "4 أو أكثر"],
-                            [("عدد الأعضاء", hist, ch.RED)], height=220, label="توزيع المتأخرات", unit="عضو")
+    out["c_status"] = ch.donut(segs, f"{rate}%", "سددوا بالكامل", label="حالة الأعضاء", unit="من الأعضاء")
+    out["c_hist"] = ch.bars(["دون متأخرات", "دفعة واحدة", "دفعتان", "3 دفعات", "4 أو أكثر"],
+                            [("عدد الأعضاء", hist, ch.RED)], height=220, label="توزيع المتأخرات", unit="من الأعضاء")
     out["hist_late"] = sum(hist[1:])
     cats = [c for c in by_cat]
     out["c_cat_n"] = ch.donut([(f"فئة {ch.fmt(c['category'])}", c["n"], ch.PALETTE[i]) for i, c in enumerate(cats)],
-                              str(sum(c["n"] for c in cats)), "عضوا", label="الأعضاء حسب الفئة", size=170, unit="عضو")
+                              str(sum(c["n"] for c in cats)), "الأعضاء", label="الأعضاء حسب الفئة", size=170, unit="من الأعضاء")
     out["c_cat_amt"] = ch.donut([(f"فئة {ch.fmt(k)}", v, ch.PALETTE[i]) for i, (k, v) in enumerate(sorted(col_cat.items()))],
                                 ch.short(sum(col_cat.values())), f"المحصل في {y}", label="المحصل حسب الفئة", size=170,
                                 unit="أوقية")
@@ -783,7 +783,7 @@ def _stats_charts(today, month_rows, by_cat):
     cyears = sorted(set(sub) | set(don) | set(exp) | {today.year})[-4:]
     ser = [("الاشتراكات", [sub.get(v, 0) for v in cyears], ch.BLUE),
            ("التبرعات", [don.get(v, 0) for v in cyears], ch.GOLD),
-           ("المصاريف", [exp.get(v, 0) for v in cyears], ch.RED)]
+           ("النفقات", [exp.get(v, 0) for v in cyears], ch.RED)]
     out["c_years"] = ch.bars([str(v) for v in cyears], ser, label="مقارنة السنوات")
     out["c_years_legend"] = ch.legend([(n, c) for n, _, c in ser])
 
@@ -813,8 +813,8 @@ def _stats_charts(today, month_rows, by_cat):
         payers.append(min(n, r.recipients) if r.recipients else n)
         labels.append(f"{r.get_kind_display().replace('التذكير ', '')} · د{r.installment.number}")
     if rem:
-        ser = [("المعنيون بالتذكير", concerned, "#9aa7b3"), ("سددوا خلال 14 يوما", payers, ch.GREEN)]
-        out["c_rem"] = ch.bars(labels, ser, height=220, label="أثر التذكيرات", unit="عضو")
+        ser = [("المعنيون بالتذكير", concerned, "#9aa7b3"), ("سددوا خلال 14 يوماً", payers, ch.GREEN)]
+        out["c_rem"] = ch.bars(labels, ser, height=220, label="أثر التذكيرات", unit="من الأعضاء")
         out["c_rem_legend"] = ch.legend([(n, c) for n, _, c in ser])
     return out
 
@@ -859,7 +859,7 @@ def _shrink_image(field, max_side=1600):
 def _date_cell(o):
     if o.date:
         return o.date.strftime("%Y-%m-%d")
-    return format_html('<span class="pill brown" title="{}">غير محدد</span>', "منقول من التقرير السنوي بلا تاريخ حقيقي")
+    return format_html('<span class="pill brown" title="{}">غير محدد</span>', "منقول من التقرير السنوي دون تاريخ فعلي")
 
 
 def _date_years(Model):
@@ -870,14 +870,14 @@ def _date_years(Model):
 
 RESOURCES = {
     "payments": dict(
-        model=Payment, title="دفعات الاشتراكات", eyebrow="مسؤول المالية", role=roles.FINANCE,
+        model=Payment, title="دفعات الاشتراكات", eyebrow="المسؤول المالي", role=roles.FINANCE,
         can_edit=roles.can_edit_finance, back=("إدارة الاشتراكات", "finance_admin"),
         fields=["member", "year", "installments", "amount", "date", "note"], dates=["date"],
         search=["member__name", "note"],
         filters=[("year", "كل السنوات", lambda: [(str(y), str(y)) for y in
                   sorted(set(Payment.objects.values_list("year", flat=True)) | {timezone.localdate().year},
                          reverse=True)]),
-                 ("nodate", "كل التواريخ", lambda: [("1", "بلا تاريخ دفع حقيقي"), ("0", "بتاريخ دفع معروف")])],
+                 ("nodate", "كل التواريخ", lambda: [("1", "دون تاريخ دفع فعلي"), ("0", "بتاريخ دفع معروف")])],
         queryset=lambda: Payment.all_objects.select_related("member", "recorded_by").prefetch_related("allocations"),
         cancel_only=True, form=PaymentEditForm,
         columns=[("الإيصال", lambda o: format_html('<a href="{}">{}</a>', reverse("receipt", args=[o.pk]), o.receipt_no), ""),
@@ -885,26 +885,26 @@ RESOURCES = {
                  ("الدفعات", lambda o: o.installments.normalize(), "num"), ("المبلغ", lambda o: _m(o.amount), "num"),
                  ("تاريخ الدفع", lambda o: o.date.strftime("%Y-%m-%d") if o.date else
                   format_html('<span class="pill est-pill" title="{}">{}</span>',
-                              "منقولة من التقرير السنوي بلا تاريخ دفع حقيقي؛ الشهر تقديري لتنظيم الإحصائيات",
+                              "منقولة من التقرير السنوي دون تاريخ دفع فعلي؛ الشهر تقديري لتنظيم الإحصائيات",
                               o.date_label), ""),
                  ("الحالة", lambda o: format_html('<span class="pill no" title="{}">ملغاة</span>', o.cancel_reason)
                   if o.cancelled else format_html('<span class="pill ok">{}</span>', "سارية"), ""),
                  ("المسجل", lambda o: o.recorded_by.username if o.recorded_by else "—", "")],
         kpis=lambda qs: [("عدد الدفعات", qs.filter(cancelled=False).count(), "in", ""),
                          ("مجموع المبالغ", _m(_sum(qs.filter(cancelled=False))), "in", "أوقية قديمة"),
-                         ("دفعات ملغاة", qs.filter(cancelled=True).count(), "out", "تبقى في السجل ولا تحتسب")],
+                         ("دفعات ملغاة", qs.filter(cancelled=True).count(), "out", "تبقى في السجل ولا تُحتسب")],
         before_save=lambda o, u: setattr(o, "recorded_by", o.recorded_by or u),
-        help="سجل الدفعة بعد أن يسلمك العضو المبلغ، بتاريخ اليوم الذي دفع فيه فعلا. يحسب المبلغ تلقائيا من عدد الدفعات إذا ترك فارغا. "
-             "تاريخ الدفع المسجل لا يعدل؛ والدفعات القديمة التي بلا تاريخ لا يضاف لها تاريخ إلا بعد التأكد منه. "
-             "لا تحذف الدفعات: الدفعة الخاطئة تلغى مع ذكر السبب وتبقى في السجل.",
+        help="سجّل الدفعة بعد أن يسلّمك العضو المبلغ، بتاريخ اليوم الذي دفع فيه فعلاً. يُحسب المبلغ تلقائياً من عدد الدفعات إذا تُرك فارغاً. "
+             "لا يمكن تعديل تاريخ الدفع المسجل، ولا يُضاف تاريخ إلى الدفعات القديمة غير المؤرخة إلا بعد التأكد منه. "
+             "لا تُحذف الدفعات، بل تُلغى الدفعة الخاطئة مع ذكر السبب وتبقى في السجل.",
     ),
     "donations": dict(
-        model=Donation, title="التبرعات", eyebrow="مسؤول المالية", role=roles.FINANCE,
+        model=Donation, title="التبرعات", eyebrow="المسؤول المالي", role=roles.FINANCE,
         can_edit=roles.can_edit_finance,
         fields=["donor_name", "member", "amount", "campaign", "year", "date"], dates=["date"], form=DonationForm,
         search=["donor_name", "campaign"],
         filters=[("y", "كل السنوات", lambda: _date_years(Donation)),
-                 ("nodate", "كل التواريخ", lambda: [("1", "بلا تاريخ حقيقي"), ("0", "بتاريخ معروف")]),
+                 ("nodate", "كل التواريخ", lambda: [("1", "دون تاريخ فعلي"), ("0", "بتاريخ معروف")]),
                  ("campaign", "كل الحملات", lambda: [(c, c) for c in
                   Donation.objects.order_by("campaign").values_list("campaign", flat=True).distinct()])],
         columns=[("المتبرع", lambda o: o.donor_name, ""), ("المبلغ", lambda o: _m(o.amount), "num"),
@@ -914,25 +914,25 @@ RESOURCES = {
                          ("عدد المتبرعين", qs.values("donor_name").distinct().count(), "bal", "")],
     ),
     "ledger": dict(
-        model=LedgerEntry, title="المداخيل والمصاريف", eyebrow="مسؤول المالية", role=roles.FINANCE,
+        model=LedgerEntry, title="الإيرادات والنفقات", eyebrow="المسؤول المالي", role=roles.FINANCE,
         can_edit=roles.can_edit_finance,
         fields=["kind", "label", "amount", "year", "date", "carryover", "note"], dates=["date"], form=LedgerForm,
         search=["label", "note"],
         filters=[("y", "كل السنوات", lambda: _date_years(LedgerEntry)),
-                 ("nodate", "كل التواريخ", lambda: [("1", "بلا تاريخ حقيقي"), ("0", "بتاريخ معروف")]),
+                 ("nodate", "كل التواريخ", lambda: [("1", "دون تاريخ فعلي"), ("0", "بتاريخ معروف")]),
                  ("kind", "كل البنود", lambda: LedgerEntry.KIND_CHOICES)],
         columns=[("البند", lambda o: o.label, ""),
                  ("النوع", lambda o: format_html('<span class="pill {}">{}</span>',
                                                 "ok" if o.kind == LedgerEntry.INCOME else "no", o.get_kind_display()), ""),
                  ("المبلغ", lambda o: _m(o.amount), "num"), ("السنة", lambda o: o.year, "num"),
                  ("التاريخ الفعلي", _date_cell, "")],
-        kpis=lambda qs: [("المداخيل", _m(_sum(_ledger_all_years(qs).filter(kind=LedgerEntry.INCOME))), "in", "أوقية قديمة"),
-                         ("المصاريف", _m(_sum(qs.filter(kind=LedgerEntry.EXPENSE))), "out", "أوقية قديمة"),
+        kpis=lambda qs: [("الإيرادات", _m(_sum(_ledger_all_years(qs).filter(kind=LedgerEntry.INCOME))), "in", "أوقية قديمة"),
+                         ("النفقات", _m(_sum(qs.filter(kind=LedgerEntry.EXPENSE))), "out", "أوقية قديمة"),
                          ("الرصيد", _m(_sum(_ledger_all_years(qs).filter(kind=LedgerEntry.INCOME))
                                        - _sum(qs.filter(kind=LedgerEntry.EXPENSE))), "bal", "أوقية قديمة")],
     ),
     "news": dict(
-        model=News, title="الأخبار والإعلانات", eyebrow="مسؤول الإعلام", role=roles.MEDIA,
+        model=News, title="الأخبار والإعلانات", eyebrow="المسؤول الإعلامي", role=roles.MEDIA,
         fields=["title", "body", "is_public", "published"], search=["title", "body"],
         filters=[("is_public", "العلني والداخلي", lambda: [("1", "علني"), ("0", "داخلي")]),
                  ("published", "المنشور والمسودات", lambda: [("1", "منشور"), ("0", "مسودة")])],
@@ -946,10 +946,10 @@ RESOURCES = {
                          ("داخلية", qs.filter(is_public=False).count(), "bal", "")],
         before_save=lambda o, u: setattr(o, "author", o.author or u),
         widgets={"body": dj_forms.Textarea(attrs={"rows": 7})},
-        help="الخبر العلني يراه الجميع، والإعلان الداخلي يراه الأعضاء فقط بعد الدخول.",
+        help="الخبر العلني يراه الجميع، أما الإعلان الداخلي فلا يراه إلا الأعضاء بعد تسجيل الدخول.",
     ),
     "achievements": dict(
-        model=Achievement, title="المنجزات", eyebrow="مسؤول الإعلام", role=roles.MEDIA,
+        model=Achievement, title="الإنجازات", eyebrow="المسؤول الإعلامي", role=roles.MEDIA,
         fields=["year", "category", "text", "text_fr", "order", "image"], search=["text", "text_fr"],
         before_save=lambda o, u: _shrink_image(o.image),
         filters=[("year", "كل السنوات", achievement_year_choices),
@@ -958,7 +958,7 @@ RESOURCES = {
                  ("النوع", lambda o: o.get_category_display() or "—", ""),
                  ("صورة", lambda o: "📷" if o.image else "—", ""),
                  ("السنة", lambda o: o.get_year_display(), ""), ("الترتيب", lambda o: o.order, "num")],
-        kpis=lambda qs: [("كل المنجزات", qs.count(), "in", "")] +
+        kpis=lambda qs: [("كل الإنجازات", qs.count(), "in", "")] +
                         [(lbl, qs.filter(year=v).count(), "bal", "") for v, lbl in achievement_year_choices()],
         widgets={"text": dj_forms.Textarea(attrs={"rows": 4}), "text_fr": dj_forms.Textarea(attrs={"rows": 3, "dir": "ltr"})},
     ),
@@ -987,19 +987,19 @@ def manage(request, res):
         if request.POST.get("action") == "cancel" and editing and cfg.get("cancel_only"):
             reason = request.POST.get("reason", "").strip()
             if not reason:
-                messages.error(request, "اكتب سبب الإلغاء.")
+                messages.error(request, "يرجى كتابة سبب الإلغاء.")
                 return redirect(f"{reverse('manage', args=[res])}?edit={editing.pk}")
             editing.cancel(request.user, reason)
             AuditLog.log(request.user, "إلغاء دفعة", editing.member,
                          f"{editing.receipt_no} — {editing.amount} — السبب: {reason}")
-            messages.success(request, "تم إلغاء الدفعة، وهي تبقى في السجل مع سبب الإلغاء ولا تحتسب.")
+            messages.success(request, "تم إلغاء الدفعة. ستبقى في السجل مع سبب الإلغاء، ولن تُحتسب.")
             return redirect("manage", res=res)
         if request.POST.get("action") == "delete" and editing and not cfg.get("cancel_only"):
             AuditLog.log(request.user, f"حذف من {cfg['title']}", editing,
                          "؛ ".join(f"{Model._meta.get_field(f).verbose_name}: {getattr(editing, f)}"
                                    for f in cfg["fields"] if f != "image"))
             editing.delete()
-            messages.success(request, "تم حذف العنصر.")
+            messages.success(request, "تم حذف العنصر بنجاح.")
             return redirect("manage", res=res)
         form = Form(request.POST, request.FILES, instance=editing)
         if form.is_valid():
@@ -1009,7 +1009,7 @@ def manage(request, res):
                 cfg["before_save"](obj, request.user)
             obj.save()
             AuditLog.log(request.user, f"{'تعديل' if editing else 'إضافة'} — {cfg['title']}", obj, changed)
-            messages.success(request, "تم حفظ التعديلات." if editing else "تمت إضافة العنصر.")
+            messages.success(request, "تم حفظ التعديلات بنجاح." if editing else "تمت إضافة العنصر بنجاح.")
             return redirect("manage", res=res)
     else:
         form = Form(instance=editing)
@@ -1068,16 +1068,16 @@ def schedule_admin(request):
                 new_year = int(request.POST.get("new_year", ""))
                 count = int(request.POST.get("count") or INSTALLMENTS_PER_YEAR)
             except ValueError:
-                messages.error(request, "أدخل سنة وعدد دفعات صحيحين.")
+                messages.error(request, "يرجى إدخال سنة صحيحة وعدد دفعات صحيح.")
                 return redirect(here)
             if not 2000 <= new_year <= 2100:
-                messages.error(request, "سنة غير صحيحة.")
+                messages.error(request, "السنة غير صحيحة. يرجى التحقق منها.")
                 return redirect(here)
             if SubscriptionYear.objects.filter(year=new_year).exists():
-                messages.info(request, f"جدول سنة {new_year} موجود مسبقا.")
+                messages.info(request, f"جدول سنة {new_year} موجود مسبقاً.")
             else:
                 subs.create_plan(new_year, count)
-                messages.success(request, f"تم إنشاء جدول اشتراكات {new_year}. راجع التواريخ والمبالغ ثم احفظها.")
+                messages.success(request, f"تم إنشاء جدول اشتراكات {new_year}. راجع التواريخ والمبالغ، ثم احفظها.")
             return redirect(f"{request.path}?year={new_year}")
         if plan is None:
             raise Http404
@@ -1096,11 +1096,11 @@ def schedule_admin(request):
                 formset.save()
                 messages.success(request, "تم حفظ تواريخ الدفعات ومبالغها.")
                 return redirect(here)
-            messages.error(request, "يوجد خطأ في بعض التواريخ، راجع الحقول المشار إليها.")
+            messages.error(request, "يوجد خطأ في بعض التواريخ. يرجى مراجعة الحقول المشار إليها.")
         elif action == "run":
             created = subs.run_reminders(today)
-            messages.success(request, f"تم الفحص: عدد التذكيرات المنشأة {len(created)}." if created
-                             else "تم الفحص: لا يوجد تذكير مستحق اليوم.")
+            messages.success(request, f"اكتمل التحقق. عدد التذكيرات المنشأة: {len(created)}." if created
+                             else "اكتمل التحقق. لا يوجد تذكير مستحق اليوم.")
             return redirect(here)
         else:
             formset = None
@@ -1116,8 +1116,8 @@ def schedule_admin(request):
             paid, unpaid = subs.members_by_status(inst)
             state = "upcoming" if today < inst.start_date else ("open" if today <= inst.end_date else "closed")
             insts.append({"form": form, "inst": inst, "paid": paid, "unpaid": unpaid, "state": state,
-                          "wa_text": f"السلام عليكم، نذكرك بتسديد الدفعة {inst.ordinal} من اشتراكات مكتب شباب منظمة بلات للتكافل "
-                                     f"الاجتماعي والتنمية لسنة {inst.plan.year} قبل {inst.end_date:%d/%m/%Y}. شكرا لك.",
+                          "wa_text": f"السلام عليكم، نذكّرك بسداد الدفعة {inst.ordinal} من اشتراكات مكتب شباب منظمة بلات للتكافل "
+                                     f"الاجتماعي والتنمية لسنة {inst.plan.year} قبل {inst.end_date:%d/%m/%Y}. شكراً لك.",
                           "reminders": list(inst.reminders.all()),
                           "next": subs.due_reminder_kind(inst, today)})
     log = list(Reminder.objects.filter(installment__plan=plan).select_related("installment", "news")) if plan else []
@@ -1149,16 +1149,16 @@ def _group_message(plan, today, request):
         return None
     plan = inst.plan
     started = inst.start_date <= today
-    when = (f"فترة تسديدها مفتوحة الآن، وآخر أجل لها {inst.end_date:%d/%m/%Y}." if started else
-            f"تبدأ فترة تسديدها في {inst.start_date:%d/%m/%Y}، وآخر أجل لها {inst.end_date:%d/%m/%Y}.")
+    when = (f"فترة سدادها مفتوحة الآن، وآخر أجل لها {inst.end_date:%d/%m/%Y}." if started else
+            f"تبدأ فترة سدادها في {inst.start_date:%d/%m/%Y}، وآخر أجل لها {inst.end_date:%d/%m/%Y}.")
     money = lambda n: f"{n:,}".replace(",", " ")
     text = (f"السلام عليكم ورحمة الله وبركاته،\n"
             f"تذكير من مكتب شباب منظمة بلات للتكافل الاجتماعي والتنمية:\n"
             f"الدفعة {inst.ordinal} من اشتراكات سنة {plan.year} {when}\n"
             f"قيمة الدفعة: {money(inst.amount_500)} أوقية لفئة 500، و{money(inst.amount_1000)} أوقية لفئة 1000.\n"
-            f"يرجى التسديد لدى مسؤول المالية. ويمكن لكل عضو متابعة حالته في المنصة:\n"
+            f"يرجى السداد لدى المسؤول المالي. ويمكن لكل عضو متابعة حالة اشتراكه في المنصة:\n"
             f"{request.build_absolute_uri('/')}\n"
-            f"شكرا لكم.")
+            f"شكراً لكم.")
     return {"inst": inst, "text": text}
 
 
@@ -1300,7 +1300,7 @@ def password_request(request):
         key = f"pwreq-{client_ip(request)}"
         from django.core.cache import cache
         if cache.get(key, 0) >= 3:
-            messages.error(request, "لقد أرسلت عدة طلبات. انتظر قليلا أو تواصل مع المدير مباشرة.")
+            messages.error(request, "لقد أرسلت عدة طلبات. يرجى الانتظار قليلاً أو التواصل مع المدير مباشرة.")
             return redirect("password_request")
         cache.set(key, cache.get(key, 0) + 1, 3600)
         Message.objects.create(kind=Message.RESET, name=d["name"], phone=d["phone"],
@@ -1394,15 +1394,15 @@ def finance_monthly(request):
     labels = [r["name"] for r in rows]
     ctx = {"year": year, "years": years, **st}
     if rows:
-        ser = [("بتاريخ حقيقي", [r["real"] for r in rows], ch.BLUE)]
+        ser = [("بتاريخ فعلي", [r["real"] for r in rows], ch.BLUE)]
         if st["total_est"]:
-            ser.append(("تقديري (دفعات بلا تاريخ)", [r["estimated"] for r in rows], "#8fc1e3"))
+            ser.append(("تقديري (دفعات غير مؤرخة)", [r["estimated"] for r in rows], "#8fc1e3"))
         ctx["c_months"] = ch.bars(labels, ser, height=260, width=960, label="الاشتراكات المحصلة كل شهر",
                                   show_values=False)
         ctx["c_months_legend"] = ch.legend([(n, c) for n, _, c in ser])
-        lines = [("المحصل: حقيقي + تقديري (تراكمي)", [r["cum_paid"] for r in rows], ch.BLUE, False)]
+        lines = [("المحصل: فعلي وتقديري (تراكمي)", [r["cum_paid"] for r in rows], ch.BLUE, False)]
         if st["total_est"]:
-            lines.append(("بتواريخ حقيقية فقط (تراكمي)", [r["cum_real"] for r in rows], "#6b7c8c", True))
+            lines.append(("بتواريخ فعلية فقط (تراكمي)", [r["cum_real"] for r in rows], "#6b7c8c", True))
         if st["has_plan"]:
             lines.append(("المستحق حسب جدول الدفعات (تراكمي)", [r["cum_due"] for r in rows], ch.GOLD, True))
         ctx["c_cum"] = ch.lines(labels, lines, height=280, width=960, label=f"تطور اشتراكات {year}")
@@ -1413,6 +1413,6 @@ def finance_monthly(request):
         ser.append(("متأخرون", [r["late"] for r in rows], ch.RED))
         if any(r["unknown"] for r in rows):
             ser.append(("غير معروف", [r["unknown"] for r in rows], "#9aa7b3"))
-        ctx["c_status"] = ch.bars(labels, ser, height=240, width=960, label="حالة الأعضاء في نهاية كل شهر", unit="عضو")
+        ctx["c_status"] = ch.bars(labels, ser, height=240, width=960, label="حالة الأعضاء في نهاية كل شهر", unit="من الأعضاء")
         ctx["c_status_legend"] = ch.legend([(n, c) for n, _, c in ser])
     return render(request, "core/finance_monthly.html", ctx)

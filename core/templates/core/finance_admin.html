@@ -1,20 +1,20 @@
 {% extends "core/base.html" %}{% load core_extras %}
 {% block title %}إدارة الاشتراكات — {% endblock %}
 {% block content %}<section><div class="wrap">
-  <div class="eyebrow">مسؤول المالية</div><h1 class="page">إدارة الاشتراكات — {{ year }}</h1>
+  <div class="eyebrow">المسؤول المالي</div><h1 class="page">إدارة الاشتراكات — {{ year }}</h1>
   <div class="grid g4" style="margin-bottom:18px">
     <div class="card kpi in"><small>المحصل في {{ year }}</small><b>{{ tot_paid|money }}</b></div>
-    <div class="card kpi out"><small>متأخرات {{ year }}</small><b>{{ tot_arrears|money }}</b><span class="unit">{{ n_late }} من {{ n_all }} عضوا</span></div>
+    <div class="card kpi out"><small>متأخرات {{ year }}</small><b>{{ tot_arrears|money }}</b><span class="unit">المتأخرون: {{ n_late }} من {{ n_all }}</span></div>
     <div class="card kpi in"><small>تبرعات {{ year }}</small><b>{{ donations_total|money }}</b></div>
     <div class="card kpi bal"><small>الرصيد العام</small><b>{{ balance|money }}</b></div>
   </div>
-  {% if n_undated %}<p class="muted" style="margin:-6px 0 14px">{{ n_undated }} دفعة من اشتراكات {{ year }} بلا تاريخ دفع حقيقي (منقولة من التقرير السنوي). <a href="{% url 'manage' 'payments' %}?year={{ year }}&nodate=1">مراجعتها ←</a></p>{% endif %}
+  {% if n_undated %}<p class="muted" style="margin:-6px 0 14px">دفعات من اشتراكات {{ year }} دون تاريخ دفع فعلي، منقولة من التقرير السنوي (عددها: {{ n_undated }}). <a href="{% url 'manage' 'payments' %}?year={{ year }}&nodate=1">مراجعتها ←</a></p>{% endif %}
   <div class="grid split">
     <div>
       <form class="toolbar" method="get">
         <select name="year" onchange="this.form.submit()" aria-label="السنة">{% for y in years %}<option {% if y == year %}selected{% endif %}>{{ y }}</option>{% endfor %}</select>
         <input type="search" name="q" value="{{ q }}" placeholder="ابحث بالاسم…" aria-label="بحث بالاسم">
-        <select name="status" onchange="this.form.submit()" aria-label="فرز حسب الحالة">
+        <select name="status" onchange="this.form.submit()" aria-label="تصفية حسب الحالة">
           <option value="all" {% if status == 'all' %}selected{% endif %}>كل الأعضاء</option>
           <option value="late" {% if status == 'late' %}selected{% endif %}>المتأخرون</option>
           <option value="ok" {% if status == 'ok' %}selected{% endif %}>المسددون</option>
@@ -23,23 +23,23 @@
         {% if can_edit %}<a class="btn gold sm only-narrow" href="#form">+ تسجيل دفعة</a>{% endif %}
         <span class="no-print" style="margin-inline-start:auto;display:flex;gap:6px;flex-wrap:wrap">
           <a class="btn line sm" href="{% url 'finance_monthly' %}?year={{ year }}">الإحصائيات الشهرية</a>
-          <a class="btn line sm" href="{% url 'export_csv' 'subscriptions' %}?year={{ year }}">⬇ Excel الاشتراكات</a>
-          <a class="btn line sm" href="{% url 'export_csv' 'ledger' %}">⬇ Excel الحسابات</a>
-          <a class="btn line sm" href="{% url 'export_csv' 'donations' %}">⬇ Excel التبرعات</a>
+          <a class="btn line sm" href="{% url 'export_csv' 'subscriptions' %}?year={{ year }}">⬇ الاشتراكات (Excel)</a>
+          <a class="btn line sm" href="{% url 'export_csv' 'ledger' %}">⬇ الإيرادات والنفقات (Excel)</a>
+          <a class="btn line sm" href="{% url 'export_csv' 'donations' %}">⬇ التبرعات (Excel)</a>
           <button type="button" class="btn line sm" onclick="print()">🖨 PDF</button>
         </span>
       </form>
       <div class="tablebox"><table>
-        <thead><tr><th>الاسم</th><th class="num">الفئة</th><th class="num">الدفعات</th><th class="num">المدفوع</th><th class="num">المستحق</th><th>الحالة</th></tr></thead>
+        <thead><tr><th>الاسم</th><th class="num">الفئة</th><th class="num">الدفعات</th><th class="num">المسدد</th><th class="num">المستحق</th><th>الحالة</th></tr></thead>
         <tbody>{% for r in rows %}<tr><td>{{ r.m.name }}</td><td class="num">{{ r.m.category|money }}</td><td class="num">{{ r.inst|num }}/{{ r.n_inst }}</td><td class="num">{{ r.paid|money }}</td><td class="num">{{ r.due|money }}</td>
-          <td>{% if r.arrears %}<span class="pill no">متأخر {{ r.arrears|money }}</span>{% with "السلام عليكم "|add:r.m.name|add:"، نذكرك بتسديد اشتراكات مكتب شباب منظمة بلات للتكافل الاجتماعي والتنمية لسنة "|add:year_s|add:": المبلغ المتبقي "|add:r.arrears_s|add:" أوقية. شكرا لك." as txt %}{% wa_link r.m.phone txt as wa %}{% if wa %} <a class="wa no-print" href="{{ wa }}" target="_blank" rel="noopener">واتساب</a>{% endif %}{% endwith %}{% else %}<span class="pill ok">مسدد</span>{% endif %}</td></tr>
+          <td>{% if r.arrears %}<span class="pill no">متأخر {{ r.arrears|money }}</span>{% with "السلام عليكم "|add:r.m.name|add:"، نذكّرك بسداد اشتراكات مكتب شباب منظمة بلات للتكافل الاجتماعي والتنمية لسنة "|add:year_s|add:": المبلغ المتبقي "|add:r.arrears_s|add:" أوقية. شكراً لك." as txt %}{% wa_link r.m.phone txt as wa %}{% if wa %} <a class="wa no-print" href="{{ wa }}" target="_blank" rel="noopener">واتساب</a>{% endif %}{% endwith %}{% else %}<span class="pill ok">مسدد</span>{% endif %}</td></tr>
         {% empty %}<tr><td colspan="6">لا توجد نتائج.</td></tr>{% endfor %}</tbody>
       </table></div>
       {% include "core/_pagination.html" %}
     </div>
     <div>
       {% if can_edit %}<div class="card form-card" id="form"{% if form.errors %} data-focus{% endif %}><h3>تسجيل دفعة</h3>
-        <p class="muted" style="font-size:.88rem;margin:-4px 0 10px">عدة أعضاء دفعوا معا؟ <a href="{% url 'bulk_payments' %}?year={{ year }}">تسجيل جماعي ←</a></p><form class="f" method="post">{% csrf_token %}{{ form.as_p }}<button class="btn blue">تسجيل</button></form></div>{% endif %}
+        <p class="muted" style="font-size:.88rem;margin:-4px 0 10px">هل سدد عدة أعضاء معاً؟ <a href="{% url 'bulk_payments' %}?year={{ year }}">تسجيل جماعي ←</a></p><form class="f" method="post">{% csrf_token %}{{ form.as_p }}<button class="btn blue">تسجيل</button></form></div>{% endif %}
       <div class="card" {% if can_edit %}style="margin-top:18px"{% endif %}><h3>آخر الدفعات</h3><table><tbody>{% for p in recent %}<tr><td>{{ p.member.name }}</td><td class="num">{{ p.amount|money }}</td><td><a href="{% url 'receipt' p.pk %}" target="_blank">{{ p.receipt_no }}</a></td></tr>{% endfor %}</tbody></table>
         <p style="margin-top:10px"><a href="{% url 'manage' 'payments' %}">{% if can_edit %}كل الدفعات وتعديلها{% else %}كل الدفعات{% endif %} ←</a></p></div>
     </div>

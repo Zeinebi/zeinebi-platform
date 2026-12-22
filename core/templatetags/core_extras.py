@@ -5,6 +5,13 @@ register = template.Library()
 
 
 @register.filter
+def role_label(role):
+    """Title shown for a role (the stored group name stays unchanged)."""
+    from core.roles import label
+    return label(role)
+
+
+@register.filter
 def money(n):
     """1069530 -> '1 069 530', isolated left-to-right so RTL text doesn't flip the digit groups."""
     try:

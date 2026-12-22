@@ -23,12 +23,12 @@ class PaymentForm(forms.ModelForm):
         if self.instance.pk and self.instance.date is not None:
             # a payment date already recorded is never changed (a wrong entry is cancelled)
             f.disabled = True
-            f.help_text = "تاريخ الدفع المسجل لا يعدل. إذا كانت الدفعة خاطئة، ألغها مع ذكر السبب وسجلها من جديد."
+            f.help_text = "لا يمكن تعديل تاريخ الدفع المسجل. إذا كانت الدفعة خاطئة، فألغها مع ذكر السبب، ثم سجّلها من جديد."
         else:
             f.required = True
-            f.help_text = ("اليوم الذي سلم فيه العضو المبلغ فعلا، وليس تاريخ استحقاق الدفعة."
+            f.help_text = ("اليوم الذي سلّم فيه العضو المبلغ فعلاً، وليس تاريخ استحقاق الدفعة."
                            if not self.instance.pk else
-                           "هذه الدفعة بلا تاريخ دفع حقيقي. أدخل التاريخ فقط إذا تأكدت منه (من العضو أو من دفتر المالية).")
+                           "هذه الدفعة دون تاريخ دفع فعلي. لا تدخل التاريخ إلا إذا تأكدت منه (من العضو أو من دفتر المالية).")
 
     def clean_date(self):
         d = self.cleaned_data.get("date")
@@ -39,7 +39,7 @@ class PaymentForm(forms.ModelForm):
         if d > timezone.localdate():
             raise forms.ValidationError("لا يمكن أن يكون تاريخ الدفع في المستقبل.")
         if d < datetime.date(2025, 1, 1):
-            raise forms.ValidationError("تاريخ الدفع قبل بداية الاشتراكات (2025).")
+            raise forms.ValidationError("لا يمكن أن يسبق تاريخ الدفع بداية الاشتراكات (2025).")
         return d
 
 
@@ -68,17 +68,17 @@ class MemberForm(forms.ModelForm):
 
 class AccountForm(forms.Form):
     """Create or edit a login account from the site (no Django admin)."""
-    ROLE_CHOICES = [(MEMBER, "عضو"), (FINANCE, "مسؤول المالية"), (MEDIA, "مسؤول الإعلام"),
+    ROLE_CHOICES = [(MEMBER, "عضو"), (FINANCE, "المسؤول المالي"), (MEDIA, "المسؤول الإعلامي"),
                     (CULTURE, CULTURE), (ORGANIZATION, ORGANIZATION), (RELATIONS, RELATIONS), (ADMIN, "المدير")]
 
     username = forms.RegexField(label="اسم المستخدم", max_length=150, regex=r"^[A-Za-z0-9_.-]+$",
-                                error_messages={"invalid": "يسمح بالحروف اللاتينية والأرقام والرموز (. _ -) فقط."},
+                                error_messages={"invalid": "يُسمح بالحروف اللاتينية والأرقام والرموز (. _ -) فقط."},
                                 widget=forms.TextInput(attrs={"dir": "ltr", "autocomplete": "off"}))
     full_name = forms.CharField(label="الاسم الكامل", max_length=150)
     role = forms.ChoiceField(label="الدور", choices=ROLE_CHOICES)
     member = forms.ModelChoiceField(label="العضو المرتبط", queryset=Member.objects.none(), required=False,
-                                    empty_label="— بدون —",
-                                    help_text="ليتمكن صاحب الحساب من الاطلاع على اشتراكاته في صفحة «فضائي».")
+                                    empty_label="— لا يوجد —",
+                                    help_text="ليتمكن صاحب الحساب من الاطلاع على اشتراكاته في صفحة «مساحتي الشخصية».")
     is_active = forms.BooleanField(label="الحساب مفعل", required=False, initial=True)
 
     def __init__(self, *a, user=None, **kw):
@@ -96,7 +96,7 @@ class AccountForm(forms.Form):
         from django.contrib.auth.models import User
         name = self.cleaned_data["username"]
         if self.user is None and User.objects.filter(username__iexact=name).exists():
-            raise forms.ValidationError("اسم المستخدم هذا مستخدم من قبل.")
+            raise forms.ValidationError("اسم المستخدم هذا محجوز. اختر اسماً آخر.")
         return name
 
 
@@ -113,7 +113,7 @@ class PasswordRequestForm(forms.Form):
     def clean(self):
         d = super().clean()
         if d.get("website"):
-            raise forms.ValidationError("طلب غير صالح.")
+            raise forms.ValidationError("الطلب غير صالح. يرجى إعادة المحاولة.")
         return d
 
 
@@ -128,13 +128,13 @@ class RealDateForm(forms.ModelForm):
         f.widget = forms.DateInput(attrs={"type": "date", "max": timezone.localdate().isoformat()}, format="%Y-%m-%d")
         y = self.fields["year"]
         y.required = False
-        y.help_text = "السنة التي يحسب فيها في التقارير. تترك فارغة لتؤخذ من التاريخ."
+        y.help_text = "السنة التي يُحتسب فيها المبلغ في التقارير. اتركها فارغة لتؤخذ من التاريخ."
         if self.instance.pk and self.instance.date is not None:
             f.disabled = True
-            f.help_text = "التاريخ المسجل لا يعدل."
+            f.help_text = "لا يمكن تعديل التاريخ المسجل."
         elif self.instance.pk:
             f.required = False
-            f.help_text = "منقول من التقرير السنوي بلا تاريخ. أدخل التاريخ فقط إذا تأكدت منه."
+            f.help_text = "سجل منقول من التقرير السنوي دون تاريخ. لا تدخل التاريخ إلا إذا تأكدت منه."
         else:
             f.required = True
 

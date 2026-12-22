@@ -26,7 +26,7 @@ class MemberAdmin(admin.ModelAdmin):
     autocomplete_fields = ("user",)
     inlines = [PaymentInline]
 
-    @admin.display(description="المدفوع هذه السنة")
+    @admin.display(description="المسدد هذه السنة")
     def paid_this_year(self, obj):
         return obj.year_paid(timezone.localdate().year)
 

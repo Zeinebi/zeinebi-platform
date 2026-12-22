@@ -5,12 +5,12 @@
   <form class="pw-card lg-card" method="post" novalidate>{% csrf_token %}
     <div class="lg-head">
       <span class="lg-ico">{% icon "user" %}</span>
-      <h1>دخول الأعضاء</h1>
-      <p>مرحبا بك في فضاء مكتب شباب منظمة بلات</p>
+      <h1>تسجيل دخول الأعضاء</h1>
+      <p>مرحباً بك في فضاء أعضاء مكتب شباب منظمة بلات</p>
     </div>
 
-    {% if locked %}<div class="auth-error" role="alert">تم إيقاف الدخول مؤقتا بعد عدة محاولات خاطئة. حاول بعد {{ locked }} دقيقة، أو <a href="{% url 'password_request' %}">اطلب كلمة مرور جديدة من المدير</a>.</div>
-    {% elif form.errors %}<div class="auth-error" role="alert">اسم المستخدم أو كلمة المرور غير صحيحة. حاول مرة أخرى.</div>{% endif %}
+    {% if locked %}<div class="auth-error" role="alert">تم إيقاف تسجيل الدخول مؤقتاً بعد عدة محاولات غير ناجحة. يرجى المحاولة بعد قليل (الدقائق المتبقية: {{ locked }})، أو <a href="{% url 'password_request' %}">اطلب كلمة مرور جديدة من المدير</a>.</div>
+    {% elif form.errors %}<div class="auth-error" role="alert">اسم المستخدم أو كلمة المرور غير صحيحة. تحقق منهما ثم حاول مرة أخرى.</div>{% endif %}
 
     <label for="id_username">اسم المستخدم</label>
     <div class="field">
@@ -27,7 +27,7 @@
     </div>
 
     <input type="hidden" name="next" value="{{ next }}">
-    <button class="btn blue auth-btn">دخول</button>
+    <button class="btn blue auth-btn">تسجيل الدخول</button>
 
     <div class="lg-help">
       <p>نسيت كلمة المرور؟ <a href="{% url 'password_request' %}">اطلب كلمة مرور جديدة من المدير</a>.</p>
