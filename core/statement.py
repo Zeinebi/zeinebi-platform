@@ -9,7 +9,16 @@ from .receipts import (BLUE, BLUE_D, BLUE_L, GOLD, GREEN, INK, LINE, MUTED, ORG,
                        _logo_jpeg, _money, _register_fonts)
 
 
+AMBER, AMBER_L = "#8a5a00", "#fdf1cf"
+GREEN_L, RED_L, GREY_L = "#e4f4ec", "#fbe9e7", "#eef2f5"
+
+
 def statement_pdf(member, year):
+    """The PDF is drawn twice: the first pass only counts the pages ("page 1 of N")."""
+    return _draw(member, year, _draw(member, year, 0)[1])[0]
+
+
+def _draw(member, year, n_pages):
     import arabic_reshaper
     from bidi.algorithm import get_display
     from reportlab.lib.colors import HexColor, white
@@ -78,24 +87,61 @@ def statement_pdf(member, year):
         c.setFont("Taj", 8.5)
         c.drawCentredString(W / 2, 11.5 * mm, ar("كشف صادر عن منصة المكتب. للاستفسار، يرجى التواصل مع المسؤول المالي."))
         c.setFont("Taj", 8)
-        c.drawCentredString(W / 2, 6.5 * mm, f"zeinebi.pythonanywhere.com   ·   {timezone.localtime():%d/%m/%Y %H:%M}   ·   {page}")
+        c.drawString(M, 6.5 * mm, "zeinebi.pythonanywhere.com")
+        c.drawCentredString(W / 2, 6.5 * mm, f"{timezone.localtime():%d/%m/%Y %H:%M}")
+        c.drawRightString(W - M, 6.5 * mm, ar(f"الصفحة {page} من {n_pages}"))
+
+    def fit(text, font, size, room):
+        """Shaped text and the size that fits `room` (smaller first, then cut)."""
+        text = str(text)
+        while size > 8 and c.stringWidth(ar(text), font, size) > room:
+            size -= 0.5
+        while len(text) > 1 and c.stringWidth(ar(text), font, size) > room:
+            text = text[:-2].rstrip() + "…"
+        return ar(text), size
+
+    def pill(xr, y, label, fg, bg, room):
+        """Rounded label whose right edge is at `xr`, on the text line `y`."""
+        txt, size = fit(label, "Taj-B", 10, room - 6 * mm)
+        w = c.stringWidth(txt, "Taj-B", size) + 6 * mm
+        c.setFillColor(C(bg))
+        c.roundRect(xr - w, y - 2.1 * mm, w, 6.4 * mm, 3.2 * mm, stroke=0, fill=1)
+        c.setFillColor(C(fg))
+        c.setFont("Taj-B", size)
+        c.drawRightString(xr - 3 * mm, y, txt)
 
     page = 1
     y = header() - 14 * mm
     c.setFillColor(C(INK))
-    c.setFont("Taj-X", 19)
-    c.drawRightString(W - M, y, ar(f"كشف حساب الاشتراكات — سنة {year}"))
-    y -= 9 * mm
-    c.setFont("Taj", 10.5)
-    c.setFillColor(C(MUTED))
-    info = f"العضو: {member.name}   ·   الفئة: {_money(member.category)} أوقية / شهر   ·   تاريخ الإصدار: {today:%d/%m/%Y}"
-    c.drawRightString(W - M, y, ar(info))
+    c.setFont("Taj-X", 20)
+    c.drawRightString(W - M, y, ar(f"كشف حساب الاشتراكات لسنة {year}"))
+
+    # ---------- member ----------
+    y -= 7 * mm
+    ih = 17 * mm
+    c.setFillColor(C("#f6f9fb"))
+    c.setStrokeColor(C(LINE))
+    c.setLineWidth(0.8)
+    c.roundRect(M, y - ih, W - 2 * M, ih, 3 * mm, stroke=1, fill=1)
+    xr = W - M - 5 * mm
+    for lab, val, w in (("العضو", member.name, 0.46), ("الفئة", f"{_money(member.category)} أوقية / شهر", 0.3),
+                        ("تاريخ الإصدار", f"{today:%d/%m/%Y}", 0.24)):
+        cw = w * (W - 2 * M - 10 * mm)
+        c.setFillColor(C(MUTED))
+        c.setFont("Taj", 9.5)
+        c.drawRightString(xr, y - 6.2 * mm, ar(lab))
+        txt, size = fit(val, "Taj-B", 12.5, cw - 4 * mm)
+        c.setFillColor(C(INK))
+        c.setFont("Taj-B", size)
+        c.drawRightString(xr, y - 12.8 * mm, txt)
+        xr -= cw
+    y -= ih
 
     # ---------- three totals ----------
     due, paid, arrears = member.year_due(year), member.year_paid(year), member.year_arrears(year)
-    boxes = [("المستحق حتى اليوم", due, BLUE, BLUE_L), ("المسدد", paid, GREEN, "#e4f4ec"),
-             ("المتأخرات", arrears, RED if arrears else GREEN, "#fbe9e7" if arrears else "#e4f4ec")]
-    y -= 9 * mm
+    boxes = [("المستحق حتى اليوم", due, BLUE, BLUE_L), ("المسدد", paid, GREEN, GREEN_L),
+             ("المتأخرات", arrears, RED if arrears else GREEN, RED_L if arrears else GREEN_L)]
+    y -= 6 * mm
     bw, gap, bh = (W - 2 * M - 2 * 6 * mm) / 3, 6 * mm, 22 * mm
     for i, (lab, val, col, bg) in enumerate(boxes):
         x = W - M - (i + 1) * bw - i * gap
@@ -104,91 +150,131 @@ def statement_pdf(member, year):
         c.setLineWidth(0.8)
         c.roundRect(x, y - bh, bw, bh, 3.5 * mm, stroke=1, fill=1)
         c.setFillColor(C(MUTED))
-        c.setFont("Taj-B", 9.5)
+        c.setFont("Taj-B", 10.5)
         c.drawRightString(x + bw - 5 * mm, y - 7 * mm, ar(lab))
         c.setFillColor(C(col))
-        c.setFont("Taj-X", 17)
+        c.setFont("Taj-X", 19)
         c.drawRightString(x + bw - 5 * mm, y - 16.5 * mm, _money(val))
-        c.setFont("Taj", 8.5)
+        c.setFont("Taj", 9.5)
         c.setFillColor(C(MUTED))
         c.drawString(x + 5 * mm, y - 16 * mm, ar("أوقية"))
-    y -= bh + 12 * mm
+    y -= bh + 6 * mm
 
-    def table(title, heads, widths, rows, y):
-        """Right-to-left table; returns the new y. Starts a new page when needed."""
+    # ---------- situation in one sentence ----------
+    plan = SubscriptionYear.objects.filter(year=year).first()
+    insts = subs.member_installments(member, plan, today) if plan is not None else []
+    late = [r for r in insts if r["state"] == "late"]
+    now = [r for r in insts if r["state"] == "open"]
+    if arrears:
+        msg = f"المبلغ المتبقي عليك حتى اليوم: {_money(arrears)} أوقية."
+        if now and not late:
+            msg += f" آخر أجل للسداد: {now[-1]['inst'].end_date:%d/%m/%Y}."
+        fg, bg = (AMBER, AMBER_L) if now and not late else (RED, RED_L)
+    elif insts and all(r["state"] == "paid" for r in insts):
+        msg, fg, bg = f"سددت جميع دفعات سنة {year}. شكراً لك.", GREEN, GREEN_L
+    else:
+        msg, fg, bg = "سددت كل المستحق عليك حتى اليوم. شكراً لك.", GREEN, GREEN_L
+    c.setFillColor(C(bg))
+    c.roundRect(M, y - 11 * mm, W - 2 * M, 11 * mm, 3 * mm, stroke=0, fill=1)
+    txt, size = fit(msg, "Taj-B", 11.5, W - 2 * M - 10 * mm)
+    c.setFillColor(C(fg))
+    c.setFont("Taj-B", size)
+    c.drawRightString(W - M - 5 * mm, y - 7 * mm, txt)
+    y -= 23 * mm
+
+    def new_page():
         nonlocal page
+        footer(page)
+        c.showPage()
+        page += 1
+        return header() - 12 * mm
+
+    def table(title, heads, widths, rows, y, total=None):
+        """Right-to-left table with an optional total row; returns the new y."""
+        total_w, rh = W - 2 * M, 10 * mm
+        if y - 3 * rh < 26 * mm:  # never leave a title alone at the bottom
+            y = new_page()
         c.setFillColor(C(INK))
-        c.setFont("Taj-X", 13)
+        c.setFont("Taj-X", 14)
         c.drawRightString(W - M, y, ar(title))
         y -= 5 * mm
-        total_w = W - 2 * M
         xs, x = [], W - M
         for w in widths:
             xs.append(x)
             x -= w * total_w
-        rh = 8.5 * mm
 
         def head_row(y):
-            c.setFillColor(C(BLUE_L))
-            c.roundRect(M, y - rh, total_w, rh, 2 * mm, stroke=0, fill=1)
             c.setFillColor(C(BLUE_D))
-            c.setFont("Taj-B", 9.5)
+            c.roundRect(M, y - rh, total_w, rh, 2 * mm, stroke=0, fill=1)
+            c.setFillColor(white)
+            c.setFont("Taj-B", 10.5)
             for h, xr in zip(heads, xs):
-                c.drawRightString(xr - 3 * mm, y - 5.6 * mm, ar(h))
+                c.drawRightString(xr - 4 * mm, y - 6.5 * mm, ar(h))
             return y - rh
+
+        def cells(row, y, bold=False):
+            for i, (val, xr) in enumerate(zip(row, xs)):
+                room = widths[i] * total_w - 6 * mm
+                if isinstance(val, tuple):
+                    pill(xr - 4 * mm, y - 6.5 * mm, *val, room)
+                    continue
+                font = "Taj-B" if bold or i == 0 else "Taj"
+                txt, size = fit(val, font, 11, room)
+                c.setFillColor(C(INK))
+                c.setFont(font, size)
+                c.drawRightString(xr - 4 * mm, y - 6.5 * mm, txt)
 
         y = head_row(y)
         if not rows:
             c.setFillColor(C(MUTED))
-            c.setFont("Taj", 10)
-            c.drawRightString(W - M - 3 * mm, y - 6 * mm, ar("لا توجد بيانات."))
-            return y - 10 * mm
-        for row in rows:
+            c.setFont("Taj", 11)
+            c.drawRightString(W - M - 4 * mm, y - 7 * mm, ar("لا توجد دفعات مسجلة لهذه السنة."))
+            return y - 21 * mm
+        for n, row in enumerate(rows):
             if y - rh < 26 * mm:
-                footer(page)
-                c.showPage()
-                page += 1
-                y = header() - 12 * mm
-                y = head_row(y)
-            for i, (val, xr) in enumerate(zip(row, xs)):
-                color = INK
-                if isinstance(val, tuple):
-                    val, color = val
-                font = "Taj-B" if i == 0 else "Taj"
-                room = widths[i] * total_w - 5 * mm
-                val = str(val)
-                while len(val) > 1 and c.stringWidth(ar(val), font, 10) > room:  # trim to fit its column
-                    val = val[:-2].rstrip() + "…"
-                c.setFillColor(C(color))
-                c.setFont(font, 10)
-                c.drawRightString(xr - 3 * mm, y - 5.8 * mm, ar(val))
+                y = head_row(new_page())
+            if n % 2:
+                c.setFillColor(C("#f6f9fb"))
+                c.rect(M, y - rh, total_w, rh, stroke=0, fill=1)
+            cells(row, y)
             c.setStrokeColor(C(LINE))
             c.setLineWidth(0.5)
             c.line(M, y - rh, W - M, y - rh)
             y -= rh
-        return y - 9 * mm
+        if total:
+            if y - rh < 26 * mm:
+                y = new_page()
+            c.setFillColor(C(BLUE_L))
+            c.roundRect(M, y - rh, total_w, rh, 2 * mm, stroke=0, fill=1)
+            cells(total, y, bold=True)
+            y -= rh
+        return y - 12 * mm
 
-    plan = SubscriptionYear.objects.filter(year=year).first()
-    colors = {"paid": GREEN, "open": GOLD, "late": RED, "upcoming": MUTED}
-    if plan is not None:
+    colors = {"paid": (GREEN, GREEN_L), "open": (AMBER, AMBER_L), "late": (RED, RED_L), "upcoming": (MUTED, GREY_L)}
+    if insts:
         rows = []
-        for r in subs.member_installments(member, plan, today):
+        for r in insts:
             label = subs.STATE_LABELS[r["state"]][0]
             if r["partial"] and r["state"] != "paid":
                 label += " (جزئياً)"
             rows.append([f"الدفعة {r['inst'].ordinal}",
-                         f"{r['inst'].start_date:%d/%m} — {r['inst'].end_date:%d/%m/%Y}",
-                         _money(r["amount"]), _money(r["remaining"]), (label, colors[r["state"]])])
+                         f"من {r['inst'].start_date:%d/%m} إلى {r['inst'].end_date:%d/%m/%Y}",
+                         _money(r["amount"]), _money(r["remaining"]), (label, *colors[r["state"]])])
         y = table("الدفعات المقررة", ["الدفعة", "فترة السداد", "القيمة", "المتبقي", "الحالة"],
-                  [0.17, 0.3, 0.16, 0.16, 0.21], rows, y)
+                  [0.2, 0.31, 0.14, 0.14, 0.21], rows, y,
+                  ["المجموع", "", _money(sum(r["amount"] for r in insts)), _money(sum(r["remaining"] for r in insts)), ""])
 
-    pays = member.payments.filter(year=year).order_by(F("date").asc(nulls_first=True), "id")
-    rows = [[p.date_label, p.receipt_no, str(p.installments.normalize()).replace(".", ","),
-             _money(p.amount), p.note[:40] or "—"] for p in pays]
-    y = table("الدفعات المسددة", ["التاريخ", "رقم الإيصال", "عدد الدفعات", "المبلغ", "ملاحظة"],
-              [0.27, 0.2, 0.13, 0.14, 0.26], rows, y)
+    pays = list(member.payments.filter(year=year).order_by(F("date").asc(nulls_first=True), "id"))
+    units = lambda d: str(d.normalize().__format__("f")).replace(".", ",")
+    rows = [[p.date_label, p.receipt_no, units(p.installments), _money(p.amount)] for p in pays]
+    y = table("الدفعات المسددة", ["تاريخ الدفع", "رقم الإيصال", "عدد الدفعات", "المبلغ"], [0.32, 0.28, 0.2, 0.2], rows, y,
+              ["المجموع", "", units(sum(p.installments for p in pays)), _money(sum(p.amount for p in pays))] if pays else None)
+
+    c.setFillColor(C(MUTED))
+    c.setFont("Taj", 9.5)
+    c.drawRightString(W - M, y + 4 * mm, ar("جميع المبالغ بالأوقية القديمة."))
 
     footer(page)
     c.showPage()
     c.save()
-    return buf.getvalue()
+    return buf.getvalue(), page

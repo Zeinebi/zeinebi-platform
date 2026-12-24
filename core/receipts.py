@@ -21,7 +21,8 @@ RED = "#c0392b"
 
 
 def _money(n):
-    return f"{int(n):,}".replace(",", " ")
+    # no-break space: inside an Arabic sentence a plain space would show "2 000" as "000 2"
+    return f"{int(n):,}".replace(",", "\u00a0")
 
 
 _LOGO = {}

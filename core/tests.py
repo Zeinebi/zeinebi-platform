@@ -826,6 +826,8 @@ class ImprovementsTests(TestCase):
         html = self.client.get(reverse("dashboard")).content.decode()
         self.assertTrue("المبلغ المستحق عليك حالياً" in html or "لا توجد مبالغ مستحقة عليك حالياً" in html)
         self.assertIn("آخر إعلان", html)
+        self.assertIn("آخر دفعة سددتها", html)
+        self.assertNotIn("/receipt/", html)  # date and amount only, no receipt button
 
     # 7. password request
     def test_password_request(self):
@@ -1020,6 +1022,14 @@ class SiteReviewTests(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertTrue(r.content.startswith(b"%PDF"))
         self.assertIn(reverse("my_statement", args=[year]), self.client.get(reverse("my_space")).content.decode())
+        # the usual year fits on one page; amounts keep their order inside an Arabic sentence
+        from bidi.algorithm import get_display
+        from .receipts import _money
+        from .statement import _draw
+        m = User.objects.get(username="member").member
+        self.assertEqual(_draw(m, year, 0)[1], 1)
+        self.assertEqual(_draw(m, year - 1, 0)[1], 1)
+        self.assertIn("12\u00a0000", get_display(f"المبلغ {_money(12000)} أوقية"))
         self.login("media")  # no member linked to this account
         if not hasattr(User.objects.get(username="media"), "member"):
             self.assertEqual(self.client.get(reverse("my_statement", args=[year])).status_code, 403)
