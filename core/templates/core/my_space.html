@@ -2,10 +2,10 @@
 {% block title %}مساحتي الشخصية — {% endblock %}
 {% block content %}<section><div class="wrap">
   <div class="eyebrow">مساحتي الشخصية</div><h1 class="page">{{ m.name }}</h1>
-  <div class="grid g3" style="margin-bottom:18px">
+  <div class="grid {% if saved_phone %}g2{% else %}g3{% endif %}" style="margin-bottom:18px">
     <div class="card kpi in"><small>الفئة</small><b>{{ m.category|money }}</b><span class="unit">أوقية / شهر — الدفعة {{ m.installment_amount|money }}</span></div>
     <div class="card kpi {% if total_arrears %}out{% else %}in{% endif %}"><small>المتأخرات</small><b>{{ total_arrears|money }}</b><span class="unit">{% if total_arrears %}يرجى السداد لدى المسؤول المالي{% else %}لا توجد متأخرات. شكراً لك{% endif %}</span></div>
-    <div class="card"><h3>بياناتي</h3><form class="f" method="post">{% csrf_token %}{{ form.as_p }}<button class="btn blue sm">حفظ</button></form></div>
+    {% if not saved_phone %}<div class="card"><h3>بياناتي</h3><form class="f" method="post">{% csrf_token %}{{ form.as_p }}<button class="btn blue sm">حفظ</button></form></div>{% endif %}
   </div>
   <div class="grid g2 charts" style="margin-bottom:18px">
     <div class="card ring-card">{{ progress.ring }}<div><h3>تقدمي في سداد اشتراك {{ progress.year }}</h3>
@@ -25,21 +25,30 @@
   </table></div>
   {% endfor %}
   <div class="grid g2">
-    <div><h2>اشتراكاتي حسب السنة</h2><div class="tablebox"><table>
-      <thead><tr><th>السنة</th><th class="num">الدفعات</th><th class="num">المسدد</th><th class="num">المستحق</th><th>الحالة</th><th>كشف الحساب</th></tr></thead>
-      <tbody>{% for s in summary %}<tr><td>{{ s.year }}</td><td class="num">{{ s.inst|num }}/{{ s.n_inst }}</td><td class="num">{{ s.paid|money }}</td><td class="num">{{ s.due|money }}</td>
-        <td>{% if s.arrears %}<span class="pill no">متأخر {{ s.arrears|money }}</span>{% else %}<span class="pill ok">مسدد</span>{% endif %}</td>
-        <td><a class="btn line sm" href="{% url 'my_statement' s.year %}" target="_blank" rel="noopener">⬇ PDF {{ s.year }}</a></td></tr>{% endfor %}</tbody>
-    </table></div>
-    <h2 style="margin-top:24px">سجل دفعاتي</h2><div class="tablebox"><table>
-      <thead><tr><th>التاريخ</th><th>السنة</th><th class="num">الدفعات</th><th class="num">المبلغ</th><th>الإيصال</th></tr></thead>
-      <tbody>{% for p in payments %}<tr{% if p.cancelled %} class="cancelled"{% endif %}><td>{% if p.date %}{{ p.date|date:"d/m/Y" }}{% else %}<span class="est" title="سجل قديم منقول من التقرير السنوي دون تاريخ دفع فعلي، والشهر المعروض تقديري">{{ p.date_label }}</span>{% endif %}</td><td>{{ p.year }}</td><td class="num">{{ p.installments|num }}</td><td class="num">{{ p.amount|money }}</td>
-        <td>{% if p.cancelled %}<span class="pill no" title="{{ p.cancel_reason }}">ملغاة</span>{% else %}<a class="btn line sm" href="{% url 'receipt' p.pk %}" target="_blank">⬇ {{ p.receipt_no }}</a>{% endif %}</td></tr>
-      {% empty %}<tr><td colspan="5">لا توجد دفعات مسجلة.</td></tr>{% endfor %}</tbody></table></div>
+    <div><h2>اشتراكاتي حسب السنة</h2>
+    {% for s in summary %}<details class="yr-row"><summary>{{ s.year }}</summary><div class="yr-in"><dl class="kv">
+      <div><dt>الدفعات</dt><dd>{{ s.inst|num }}/{{ s.n_inst }}</dd></div>
+      <div><dt>المسدد</dt><dd>{{ s.paid|money }}</dd></div>
+      <div><dt>المستحق</dt><dd>{{ s.due|money }}</dd></div>
+      <div><dt>الحالة</dt><dd>{% if s.arrears %}<span class="pill no">متأخر {{ s.arrears|money }}</span>{% else %}<span class="pill ok">مسدد</span>{% endif %}</dd></div>
+      <div><dt>كشف الحساب</dt><dd><a class="btn line sm" href="{% url 'my_statement' s.year %}" target="_blank" rel="noopener">⬇ PDF {{ s.year }}</a></dd></div>
+    </dl></div></details>{% endfor %}
+    <h2 style="margin-top:24px">سجل دفعاتي</h2>
+    {% for g in pay_years %}<details class="yr-row"><summary>{{ g.year }}</summary><div class="yr-in"><div class="tablebox"><table>
+      <thead><tr><th>التاريخ</th><th class="num">الدفعات</th><th class="num">المبلغ</th><th>الإيصال</th></tr></thead>
+      <tbody>{% for p in g.rows %}<tr{% if p.cancelled %} class="cancelled"{% endif %}><td>{% if p.date %}{{ p.date|date:"d/m/Y" }}{% else %}<span class="est" title="سجل قديم منقول من التقرير السنوي دون تاريخ دفع فعلي، والشهر المعروض تقديري">{{ p.date_label }}</span>{% endif %}</td><td class="num">{{ p.installments|num }}</td><td class="num">{{ p.amount|money }}</td>
+        <td>{% if p.cancelled %}<span class="pill no" title="{{ p.cancel_reason }}">ملغاة</span>{% else %}<a class="btn line sm" href="{% url 'receipt' p.pk %}" target="_blank">⬇ {{ p.receipt_no }}</a>{% endif %}</td></tr>{% endfor %}</tbody></table></div></div></details>
+    {% empty %}{% if not n_prepaid %}<p>لا توجد دفعات مسجلة.</p>{% endif %}{% endfor %}
+    {% if n_prepaid %}<p class="muted">لديك دفعات مسددة مسبقاً (عددها: {{ n_prepaid }})، وتظهر تفاصيلها في أول يوم من سنتها.</p>{% endif %}
     {% if donations %}<h2 style="margin-top:24px">تبرعاتي</h2><div class="tablebox"><table><tbody>{% for d in donations %}<tr><td>{{ d.campaign }}</td><td>{{ d.year }}</td><td class="num">{{ d.amount|money }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
     </div>
     <div><h2>الإعلانات الداخلية</h2><div class="grid">{% for n in internal_news %}
       <div class="card news-item internal"><time>{{ n.created|date:"d/m/Y" }}</time><h3>{{ n.title }}</h3><p>{{ n.body|linebreaksbr }}</p>{% if n.my_due %}<p><span class="pill no">المستحق عليك: {{ n.my_due|money }} أوقية</span></p>{% endif %}</div>
       {% empty %}<p>لا توجد إعلانات حالياً.</p>{% endfor %}</div></div>
   </div>
+  {# once the phone number is saved, the card moves here and the form opens with the edit button #}
+  {% if saved_phone %}<div class="card my-data" id="my-data"><h3>بياناتي</h3>
+    <p>الهاتف: <b><bdi dir="ltr">{{ saved_phone }}</bdi></b></p>
+    <details{% if form.errors %} open{% endif %}><summary class="btn line sm">✎ تعديل</summary>
+      <form class="f" method="post">{% csrf_token %}{{ form.as_p }}<button class="btn blue sm">حفظ</button></form></details></div>{% endif %}
 </div></section>{% endblock %}

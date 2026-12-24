@@ -622,6 +622,37 @@ class SubscriptionScheduleTests(TestCase):
         self.assertEqual(self.client.get(reverse("schedule_admin")).status_code, 403)
         self.assertIn("سجل دفعاتي", html)
 
+    def test_member_space_years(self):
+        """Years are closed rows; a year appears on its 1 January, not before; saved data moves down."""
+        import datetime
+        from unittest import mock
+        m, u, url = self.members["half"], self.users["half"], reverse("my_space")
+        Payment.objects.create(member=m, year=self.Y + 1, installments=1, amount=2000, date=self.d(1, 1))
+        subs.create_plan(self.Y + 1)
+        self.client.force_login(u)
+        row = f'<details class="yr-row"><summary>{self.Y + 1}</summary>'
+        with mock.patch("django.utils.timezone.localdate", return_value=self.d(12, 31)):
+            html = self.client.get(url).content.decode()
+        self.assertNotIn(row, html)
+        self.assertNotIn(f"دفعات {self.Y + 1}", html)
+        self.assertIn("مسددة مسبقاً (عددها: 1)", html)
+        self.assertEqual(html.count(f'<details class="yr-row"><summary>{self.Y}</summary>'), 2)
+        with mock.patch("django.utils.timezone.localdate", return_value=datetime.date(self.Y + 1, 1, 1)):
+            html = self.client.get(url).content.decode()
+        self.assertEqual(html.count(row), 2)
+        self.assertIn(f"دفعات {self.Y + 1}", html)
+        self.assertNotIn("مسددة مسبقاً", html)
+        # my data: a form at the top until the phone is saved, then at the bottom with an edit button
+        Member.objects.filter(pk=m.pk).update(phone="")
+        html = self.client.get(url).content.decode()
+        self.assertNotIn("✎ تعديل", html)
+        self.assertLess(html.index("بياناتي</h3>"), html.index("سجل دفعاتي"))
+        self.assertRedirects(self.client.post(url, {"phone": "22334455"}), url)
+        html = self.client.get(url).content.decode()
+        self.assertIn("✎ تعديل", html)
+        self.assertEqual(html.count("بياناتي</h3>"), 1)
+        self.assertGreater(html.index("بياناتي</h3>"), html.index("سجل دفعاتي"))
+
     def test_schedule_page(self):
         self.client.force_login(self.users["fin"])
         url = reverse("schedule_admin") + f"?year={self.Y}"

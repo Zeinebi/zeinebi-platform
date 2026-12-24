@@ -836,3 +836,22 @@ a:focus-visible,button:focus-visible,.btn:focus-visible{outline:2px solid var(--
 .undated-card p{color:var(--ink)}
 .est{color:#2f7fb5;font-style:italic}
 .pill.est-pill{background:#e3f1fa;color:#2f7fb5;font-weight:600}
+
+/* personal space: one closed row per year, opened with a tap; saved data with an edit button */
+.yr-row{background:#fff;border:1px solid var(--line);border-inline-start:4px solid var(--blue);border-radius:14px;margin-bottom:10px;overflow:hidden}
+.yr-row>summary{display:flex;align-items:center;justify-content:space-between;min-height:48px;padding:8px 16px;font-weight:700;font-size:1.05rem;cursor:pointer;list-style:none}
+.yr-row>summary::-webkit-details-marker,.my-data summary::-webkit-details-marker{display:none}
+.yr-row>summary::after{content:"";width:9px;height:9px;border:solid var(--blue);border-width:0 2px 2px 0;transform:rotate(45deg);margin-top:-5px;transition:transform .15s}
+.yr-row[open]>summary::after{transform:rotate(-135deg);margin-top:5px}
+.yr-row[open]>summary{border-bottom:1px solid var(--line)}
+.yr-row>summary:focus-visible,.my-data summary:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.yr-in{padding:10px 14px}
+.kv{margin:0}
+.kv>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px dashed #e6edf2}
+.kv>div:last-child{border-bottom:0}
+.kv dt{color:var(--muted);font-weight:600;font-size:.9rem}
+.kv dd{margin:0}
+.my-data{margin-top:24px}
+.my-data summary{display:inline-flex;list-style:none;cursor:pointer}
+.my-data details[open]>summary{margin-bottom:12px}
+@media print{.yr-row>summary::after{display:none}}

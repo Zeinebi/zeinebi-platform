@@ -267,21 +267,24 @@ def my_space(request):
         return redirect("my_space")
     subs.maybe_run_reminders()
     today = timezone.localdate()
-    years = sorted({p.year for p in m.payments.all()} | {today.year}, reverse=True)
+    # a year is shown from its first day (1 January) on, never before
+    years = sorted({p.year for p in m.payments.all() if p.year <= today.year} | {today.year}, reverse=True)
     summary = [{"year": y, "due": m.year_due(y), "paid": m.year_paid(y), "arrears": m.year_arrears(y),
                 "inst": m.year_installments(y), "n_inst": n_installments(y)} for y in years]
-    # installments of the current year (and next year's once its schedule exists)
     schedule = []
-    for plan in SubscriptionYear.objects.filter(year__in=[today.year, today.year + 1]).order_by("year"):
+    for plan in SubscriptionYear.objects.filter(year=today.year):
         rows = subs.member_installments(m, plan, today)
-        if plan.year > today.year and all(r["state"] == "upcoming" for r in rows) and today.month < 12:
-            continue
         for r in rows:
             r["label"], r["cls"] = subs.STATE_LABELS[r["state"]]
         schedule.append({"plan": plan, "rows": rows,
                          "n_paid": sum(1 for r in rows if r["state"] == "paid"),
                          "n_left": sum(1 for r in rows if r["state"] != "paid"),
                          "to_pay": [r for r in rows if r["state"] in ("open", "late")]})
+    by_year = {}
+    for p in (Payment.all_objects.filter(member=m).select_related("recorded_by").prefetch_related("allocations")):
+        by_year.setdefault(p.year, []).append(p)
+    pay_years = [{"year": y, "rows": by_year[y]} for y in sorted(by_year, reverse=True) if y <= today.year]
+    n_prepaid = sum(1 for y, ps in by_year.items() if y > today.year for p in ps if not p.cancelled)
     internal = list(_visible_news(request.user).filter(is_public=False)
                     .select_related("reminder__installment__plan")[:5])
     subs.attach_my_due(internal, m)
@@ -303,7 +306,8 @@ def my_space(request):
     my_years = ch.bars([str(s["year"]) for s in yrs], ser, height=200, label="المبالغ المسددة في كل سنة")
     my_years_legend = ch.legend([(n, c) for n, _, c in ser])
     return render(request, "core/my_space.html", {
-        "m": m, "form": form, "summary": summary, "payments": Payment.all_objects.filter(member=m).select_related("recorded_by").prefetch_related("allocations"),
+        "m": m, "form": form, "summary": summary, "pay_years": pay_years, "n_prepaid": n_prepaid,
+        "saved_phone": Member.objects.values_list("phone", flat=True).get(pk=m.pk),
         "donations": m.donations.all(), "schedule": schedule,
         "internal_news": internal, "progress": progress, "my_years": my_years, "my_years_legend": my_years_legend,
         "total_arrears": sum(s["arrears"] for s in summary),
