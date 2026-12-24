@@ -19,16 +19,12 @@
   </div>
   {% endif %}
   {% if my_member %}
-  <div class="grid g3" style="margin-bottom:20px">
+  <div class="grid g2" style="margin-bottom:20px">
     <div class="card due-card {% if not to_pay_total %}okc{% endif %}">
       <h3>{% if to_pay_total %}المبلغ المستحق عليك حالياً: {{ to_pay_total|money }} أوقية{% else %}لا توجد مبالغ مستحقة عليك حالياً ✓{% endif %}</h3>
       {% for r in to_pay %}<p style="margin:4px 0">الدفعة {{ r.inst.ordinal }} {{ r.inst.plan.year }} — {{ r.remaining|money }}
         {% if r.state == "late" %}<span class="pill no">متأخرة</span>{% else %}<span class="pill mid">قبل {{ r.inst.end_date|date:"d/m" }}</span>{% endif %}</p>{% endfor %}
       <p style="margin-top:10px"><a class="btn line sm" href="{% url 'my_space' %}">اشتراكاتي ودفعاتي ←</a></p>
-    </div>
-    <div class="card"><h3>آخر دفعة سددتها</h3>
-      {% if last_payment %}<p>{{ last_payment.date_label }} — {{ last_payment.amount|money }} أوقية</p>
-      {% else %}<p class="muted">لا توجد دفعات مسجلة بعد.</p>{% endif %}
     </div>
     <div class="card news-item internal"><h3>آخر إعلان</h3>
       {% if last_news %}<time>{{ last_news.created|date:"d/m/Y" }}</time><p><b>{{ last_news.title }}</b><br>{{ last_news.body|truncatechars:160|linebreaksbr }}</p>

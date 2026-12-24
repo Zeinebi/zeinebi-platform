@@ -826,8 +826,8 @@ class ImprovementsTests(TestCase):
         html = self.client.get(reverse("dashboard")).content.decode()
         self.assertTrue("المبلغ المستحق عليك حالياً" in html or "لا توجد مبالغ مستحقة عليك حالياً" in html)
         self.assertIn("آخر إعلان", html)
-        self.assertIn("آخر دفعة سددتها", html)
-        self.assertNotIn("/receipt/", html)  # date and amount only, no receipt button
+        self.assertNotIn("آخر دفعة سددتها", html)
+        self.assertNotIn("/receipt/", html)
 
     # 7. password request
     def test_password_request(self):

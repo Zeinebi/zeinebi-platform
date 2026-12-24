@@ -203,7 +203,6 @@ def dashboard(request):
         last = list(news_qs[:1])
         subs.attach_my_due(last, m)
         ctx["last_news"] = last[0] if last else None
-        ctx["last_payment"] = m.payments.order_by(F("date").desc(nulls_last=True), "-id").first()
     if roles.has_role(u, roles.ADMIN) or roles.has_role(u, roles.MEDIA):
         unhandled = Message.objects.filter(handled=False)
         if not roles.has_role(u, roles.ADMIN):
