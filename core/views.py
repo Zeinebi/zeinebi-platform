@@ -283,33 +283,26 @@ def my_space(request):
     by_year = {}
     for p in (Payment.all_objects.filter(member=m).select_related("recorded_by").prefetch_related("allocations")):
         by_year.setdefault(p.year, []).append(p)
-    pay_years = [{"year": y, "rows": by_year[y]} for y in sorted(by_year, reverse=True) if y <= today.year]
+    for s in summary:
+        s["payments"] = by_year.get(s["year"], [])
     n_prepaid = sum(1 for y, ps in by_year.items() if y > today.year for p in ps if not p.cancelled)
+    don_by_year = {}
+    for d in m.donations.filter(year__lte=today.year):
+        don_by_year.setdefault(d.year, []).append(d)
+    don_years = [{"year": y, "rows": don_by_year[y]} for y in sorted(don_by_year, reverse=True)]
     internal = list(_visible_news(request.user).filter(is_public=False)
                     .select_related("reminder__installment__plan")[:5])
     subs.attach_my_due(internal, m)
     from . import charts as ch
-    cur = next((sc for sc in schedule if sc["plan"].year == today.year), None)
-    if cur:
-        n_all = len(cur["rows"])
-        done = sum(1 for r in cur["rows"] if r["state"] == "paid")
-        progress = {"done": done, "total": n_all, "year": today.year,
-                    "ring": ch.ring(round(done * 100 / n_all) if n_all else 0, f"{done}/{n_all}", "دفعات",
-                                    color=ch.GREEN if done == n_all else ch.BLUE)}
-    else:
-        n_all = n_installments(today.year)
-        done = float(m.year_installments(today.year))
-        progress = {"done": int(done), "total": n_all, "year": today.year,
-                    "ring": ch.ring(round(min(done, n_all) * 100 / n_all), f"{int(done)}/{n_all}", "دفعات")}
     yrs = sorted(summary, key=lambda s: s["year"])
     ser = [("المسدد", [s["paid"] for s in yrs], ch.BLUE), ("المستحق", [s["due"] for s in yrs], "#c9d2de")]
     my_years = ch.bars([str(s["year"]) for s in yrs], ser, height=200, label="المبالغ المسددة في كل سنة")
     my_years_legend = ch.legend([(n, c) for n, _, c in ser])
     return render(request, "core/my_space.html", {
-        "m": m, "form": form, "summary": summary, "pay_years": pay_years, "n_prepaid": n_prepaid,
+        "m": m, "form": form, "summary": summary, "n_prepaid": n_prepaid,
         "saved_phone": Member.objects.values_list("phone", flat=True).get(pk=m.pk),
-        "donations": m.donations.all(), "schedule": schedule,
-        "internal_news": internal, "progress": progress, "my_years": my_years, "my_years_legend": my_years_legend,
+        "don_years": don_years, "schedule": schedule,
+        "internal_news": internal, "my_years": my_years, "my_years_legend": my_years_legend,
         "total_arrears": sum(s["arrears"] for s in summary),
     })
 

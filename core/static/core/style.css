@@ -845,6 +845,7 @@ a:focus-visible,button:focus-visible,.btn:focus-visible{outline:2px solid var(--
 .yr-row[open]>summary::after{transform:rotate(-135deg);margin-top:5px}
 .yr-row[open]>summary{border-bottom:1px solid var(--line)}
 .yr-row>summary:focus-visible,.my-data summary:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
+.yr-state{margin-inline:auto 14px;font-size:.95rem;font-weight:500}
 .yr-in{padding:10px 14px}
 .kv{margin:0}
 .kv>div{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px dashed #e6edf2}

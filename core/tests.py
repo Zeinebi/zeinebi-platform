@@ -620,7 +620,8 @@ class SubscriptionScheduleTests(TestCase):
         self.client.force_login(self.users["half"])
         html = self.client.get(reverse("my_space")).content.decode()
         self.assertEqual(self.client.get(reverse("schedule_admin")).status_code, 403)
-        self.assertIn("سجل دفعاتي", html)
+        self.assertIn("اشتراكاتي حسب السنة", html)
+        self.assertNotIn("سجل دفعاتي", html)
 
     def test_member_space_years(self):
         """Years are closed rows; a year appears on its 1 January, not before; saved data moves down."""
@@ -636,22 +637,34 @@ class SubscriptionScheduleTests(TestCase):
         self.assertNotIn(row, html)
         self.assertNotIn(f"دفعات {self.Y + 1}", html)
         self.assertIn("مسددة مسبقاً (عددها: 1)", html)
-        self.assertEqual(html.count(f'<details class="yr-row"><summary>{self.Y}</summary>'), 2)
+        self.assertEqual(html.count(f'<details class="yr-row"><summary>{self.Y}</summary>'), 1)
         with mock.patch("django.utils.timezone.localdate", return_value=datetime.date(self.Y + 1, 1, 1)):
             html = self.client.get(url).content.decode()
-        self.assertEqual(html.count(row), 2)
+        self.assertEqual(html.count(row), 1)
         self.assertIn(f"دفعات {self.Y + 1}", html)
         self.assertNotIn("مسددة مسبقاً", html)
+        # the three installments of the year: closed rows with their state visible
+        self.assertEqual(html.count('<summary>الدفعة '), 3)
+        self.assertIn('<summary>الدفعة الثالثة <span class="yr-state"><span class="pill brown">لم تبدأ بعد', html)
+        # donations by year (always listed, with a message when there are none)
+        self.assertIn("لا توجد تبرعات مسجلة باسمك", html)
+        from .models import Donation
+        Donation.objects.create(donor_name=m.name, member=m, amount=7000, year=self.Y, date=self.d(3, 1))
+        with mock.patch("django.utils.timezone.localdate", return_value=self.d(12, 31)):
+            html = self.client.get(url).content.decode()
+        self.assertEqual(html.count(f'<details class="yr-row"><summary>{self.Y}</summary>'), 2)
+        self.assertNotIn("لا توجد تبرعات", html)
+        self.assertIn(reverse("receipt", args=[m.payments.get(year=self.Y).pk]), html)  # receipts inside the year
         # my data: a form at the top until the phone is saved, then at the bottom with an edit button
         Member.objects.filter(pk=m.pk).update(phone="")
         html = self.client.get(url).content.decode()
         self.assertNotIn("✎ تعديل", html)
-        self.assertLess(html.index("بياناتي</h3>"), html.index("سجل دفعاتي"))
+        self.assertLess(html.index("بياناتي</h3>"), html.index("اشتراكاتي حسب السنة"))
         self.assertRedirects(self.client.post(url, {"phone": "22334455"}), url)
         html = self.client.get(url).content.decode()
         self.assertIn("✎ تعديل", html)
         self.assertEqual(html.count("بياناتي</h3>"), 1)
-        self.assertGreater(html.index("بياناتي</h3>"), html.index("سجل دفعاتي"))
+        self.assertGreater(html.index("بياناتي</h3>"), html.index("اشتراكاتي حسب السنة"))
 
     def test_schedule_page(self):
         self.client.force_login(self.users["fin"])
@@ -863,8 +876,9 @@ class ImprovementsTests(TestCase):
         html = self.client.get(reverse("finance") + f"?y={y}").content.decode()
         self.assertGreaterEqual(html.count('<svg class="chart"'), 3)
         html = self.client.get(reverse("my_space")).content.decode()
-        self.assertIn("تقدمي في", html)
-        self.assertGreaterEqual(html.count('<svg class="chart"'), 2)
+        self.assertNotIn("تقدمي في", html)
+        self.assertIn("المبالغ المسددة عبر السنوات", html)
+        self.assertGreaterEqual(html.count('<svg class="chart"'), 1)
         self.client.logout()
         html = self.client.get(reverse("home")).content.decode()
         self.assertIn("إنجازاتنا عبر السنين", html)

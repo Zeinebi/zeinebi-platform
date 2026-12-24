@@ -7,22 +7,16 @@
     <div class="card kpi {% if total_arrears %}out{% else %}in{% endif %}"><small>المتأخرات</small><b>{{ total_arrears|money }}</b><span class="unit">{% if total_arrears %}يرجى السداد لدى المسؤول المالي{% else %}لا توجد متأخرات. شكراً لك{% endif %}</span></div>
     {% if not saved_phone %}<div class="card"><h3>بياناتي</h3><form class="f" method="post">{% csrf_token %}{{ form.as_p }}<button class="btn blue sm">حفظ</button></form></div>{% endif %}
   </div>
-  <div class="grid g2 charts" style="margin-bottom:18px">
-    <div class="card ring-card">{{ progress.ring }}<div><h3>تقدمي في سداد اشتراك {{ progress.year }}</h3>
-      {% if progress.done >= progress.total %}<p>لقد سددت جميع دفعات السنة. شكراً لك.</p>
-      {% else %}<p>الدفعات المسددة هذه السنة: <b>{{ progress.done }}</b> من <b>{{ progress.total }}</b>.</p>{% endif %}</div></div>
-    <div class="card chart-card"><h3>المبالغ المسددة عبر السنوات</h3>{{ my_years_legend }}{{ my_years }}</div>
-  </div>
+  <div class="card chart-card" style="margin-bottom:18px;max-width:640px"><h3>المبالغ المسددة عبر السنوات</h3>{{ my_years_legend }}{{ my_years }}</div>
   {% for sc in schedule %}
   <h2>دفعات {{ sc.plan.year }} <span class="pill ok">المسددة: {{ sc.n_paid }}</span> <span class="pill {% if sc.n_left %}mid{% else %}ok{% endif %}">المتبقية: {{ sc.n_left }}</span></h2>
   {% if sc.to_pay %}<div class="card" style="margin-bottom:12px;border-inline-start:4px solid var(--red)"><b>دفعات مستحقة عليك الآن:</b>
     {% for r in sc.to_pay %}الدفعة {{ r.inst.ordinal }} — {{ r.remaining|money }} أوقية{% if r.state == "late" %} (انتهت الفترة في {{ r.inst.end_date|date:"d/m/Y" }}){% else %} (قبل {{ r.inst.end_date|date:"d/m/Y" }}){% endif %}{% if not forloop.last %}، {% endif %}{% endfor %}</div>{% endif %}
-  <div class="tablebox" style="margin-bottom:22px"><table>
-    <thead><tr><th>الدفعة</th><th>فترة السداد</th><th class="num">القيمة</th><th class="num">المتبقي</th><th>الحالة</th></tr></thead>
-    <tbody>{% for r in sc.rows %}<tr><td>{{ r.inst.ordinal }}</td><td>{{ r.inst.start_date|date:"d/m" }} — {{ r.inst.end_date|date:"d/m/Y" }}</td>
-      <td class="num">{{ r.amount|money }}</td><td class="num">{{ r.remaining|money }}</td>
-      <td><span class="pill {{ r.cls }}">{{ r.label }}</span>{% if r.partial %} <span class="pill mid">مسددة جزئياً</span>{% endif %}</td></tr>{% endfor %}</tbody>
-  </table></div>
+  <div style="margin-bottom:22px">{% for r in sc.rows %}<details class="yr-row"><summary>الدفعة {{ r.inst.ordinal }} <span class="yr-state">{% if r.partial %}<span class="pill mid">مسددة جزئياً</span> {% endif %}<span class="pill {{ r.cls }}">{{ r.label }}</span></span></summary><div class="yr-in"><dl class="kv">
+      <div><dt>فترة السداد</dt><dd>{{ r.inst.start_date|date:"d/m" }} — {{ r.inst.end_date|date:"d/m/Y" }}</dd></div>
+      <div><dt>القيمة</dt><dd>{{ r.amount|money }}</dd></div>
+      <div><dt>المتبقي</dt><dd>{{ r.remaining|money }}</dd></div>
+    </dl></div></details>{% endfor %}</div>
   {% endfor %}
   <div class="grid g2">
     <div><h2>اشتراكاتي حسب السنة</h2>
@@ -32,15 +26,15 @@
       <div><dt>المستحق</dt><dd>{{ s.due|money }}</dd></div>
       <div><dt>الحالة</dt><dd>{% if s.arrears %}<span class="pill no">متأخر {{ s.arrears|money }}</span>{% else %}<span class="pill ok">مسدد</span>{% endif %}</dd></div>
       <div><dt>كشف الحساب</dt><dd><a class="btn line sm" href="{% url 'my_statement' s.year %}" target="_blank" rel="noopener">⬇ PDF {{ s.year }}</a></dd></div>
-    </dl></div></details>{% endfor %}
-    <h2 style="margin-top:24px">سجل دفعاتي</h2>
-    {% for g in pay_years %}<details class="yr-row"><summary>{{ g.year }}</summary><div class="yr-in"><div class="tablebox"><table>
-      <thead><tr><th>التاريخ</th><th class="num">الدفعات</th><th class="num">المبلغ</th><th>الإيصال</th></tr></thead>
-      <tbody>{% for p in g.rows %}<tr{% if p.cancelled %} class="cancelled"{% endif %}><td>{% if p.date %}{{ p.date|date:"d/m/Y" }}{% else %}<span class="est" title="سجل قديم منقول من التقرير السنوي دون تاريخ دفع فعلي، والشهر المعروض تقديري">{{ p.date_label }}</span>{% endif %}</td><td class="num">{{ p.installments|num }}</td><td class="num">{{ p.amount|money }}</td>
-        <td>{% if p.cancelled %}<span class="pill no" title="{{ p.cancel_reason }}">ملغاة</span>{% else %}<a class="btn line sm" href="{% url 'receipt' p.pk %}" target="_blank">⬇ {{ p.receipt_no }}</a>{% endif %}</td></tr>{% endfor %}</tbody></table></div></div></details>
-    {% empty %}{% if not n_prepaid %}<p>لا توجد دفعات مسجلة.</p>{% endif %}{% endfor %}
+      {% for p in s.payments %}<div><dt>إيصال {% if p.date %}{{ p.date|date:"d/m/Y" }}{% else %}<span class="est" title="سجل قديم منقول من التقرير السنوي دون تاريخ دفع فعلي، والشهر المعروض تقديري">{{ p.date_label }}</span>{% endif %}</dt>
+        <dd>{% if p.cancelled %}<span class="pill no" title="{{ p.cancel_reason }}">ملغاة</span>{% else %}<a class="btn line sm" href="{% url 'receipt' p.pk %}" target="_blank" rel="noopener">⬇ {{ p.receipt_no }}</a>{% endif %}</dd></div>
+      {% endfor %}    </dl></div></details>{% endfor %}
     {% if n_prepaid %}<p class="muted">لديك دفعات مسددة مسبقاً (عددها: {{ n_prepaid }})، وتظهر تفاصيلها في أول يوم من سنتها.</p>{% endif %}
-    {% if donations %}<h2 style="margin-top:24px">تبرعاتي</h2><div class="tablebox"><table><tbody>{% for d in donations %}<tr><td>{{ d.campaign }}</td><td>{{ d.year }}</td><td class="num">{{ d.amount|money }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+    <h2 style="margin-top:24px">تبرعاتي</h2>
+    {% for g in don_years %}<details class="yr-row"><summary>{{ g.year }}</summary><div class="yr-in"><div class="tablebox"><table>
+      <thead><tr><th>الحملة</th><th class="num">المبلغ</th><th>التاريخ</th></tr></thead>
+      <tbody>{% for d in g.rows %}<tr><td>{{ d.campaign }}</td><td class="num">{{ d.amount|money }}</td><td>{{ d.date_label }}</td></tr>{% endfor %}</tbody></table></div></div></details>
+    {% empty %}<p>لا توجد تبرعات مسجلة باسمك.</p>{% endfor %}
     </div>
     <div><h2>الإعلانات الداخلية</h2><div class="grid">{% for n in internal_news %}
       <div class="card news-item internal"><time>{{ n.created|date:"d/m/Y" }}</time><h3>{{ n.title }}</h3><p>{{ n.body|linebreaksbr }}</p>{% if n.my_due %}<p><span class="pill no">المستحق عليك: {{ n.my_due|money }} أوقية</span></p>{% endif %}</div>
