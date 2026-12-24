@@ -280,12 +280,7 @@ def my_space(request):
                          "n_paid": sum(1 for r in rows if r["state"] == "paid"),
                          "n_left": sum(1 for r in rows if r["state"] != "paid"),
                          "to_pay": [r for r in rows if r["state"] in ("open", "late")]})
-    by_year = {}
-    for p in (Payment.all_objects.filter(member=m).select_related("recorded_by").prefetch_related("allocations")):
-        by_year.setdefault(p.year, []).append(p)
-    for s in summary:
-        s["payments"] = by_year.get(s["year"], [])
-    n_prepaid = sum(1 for y, ps in by_year.items() if y > today.year for p in ps if not p.cancelled)
+    n_prepaid = m.payments.filter(year__gt=today.year).count()
     don_by_year = {}
     for d in m.donations.filter(year__lte=today.year):
         don_by_year.setdefault(d.year, []).append(d)

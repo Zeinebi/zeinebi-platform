@@ -26,9 +26,7 @@
       <div><dt>المستحق</dt><dd>{{ s.due|money }}</dd></div>
       <div><dt>الحالة</dt><dd>{% if s.arrears %}<span class="pill no">متأخر {{ s.arrears|money }}</span>{% else %}<span class="pill ok">مسدد</span>{% endif %}</dd></div>
       <div><dt>كشف الحساب</dt><dd><a class="btn line sm" href="{% url 'my_statement' s.year %}" target="_blank" rel="noopener">⬇ PDF {{ s.year }}</a></dd></div>
-      {% for p in s.payments %}<div><dt>إيصال {% if p.date %}{{ p.date|date:"d/m/Y" }}{% else %}<span class="est" title="سجل قديم منقول من التقرير السنوي دون تاريخ دفع فعلي، والشهر المعروض تقديري">{{ p.date_label }}</span>{% endif %}</dt>
-        <dd>{% if p.cancelled %}<span class="pill no" title="{{ p.cancel_reason }}">ملغاة</span>{% else %}<a class="btn line sm" href="{% url 'receipt' p.pk %}" target="_blank" rel="noopener">⬇ {{ p.receipt_no }}</a>{% endif %}</dd></div>
-      {% endfor %}    </dl></div></details>{% endfor %}
+    </dl></div></details>{% endfor %}
     {% if n_prepaid %}<p class="muted">لديك دفعات مسددة مسبقاً (عددها: {{ n_prepaid }})، وتظهر تفاصيلها في أول يوم من سنتها.</p>{% endif %}
     <h2 style="margin-top:24px">تبرعاتي</h2>
     {% for g in don_years %}<details class="yr-row"><summary>{{ g.year }}</summary><div class="yr-in"><div class="tablebox"><table>
